@@ -154,7 +154,7 @@ background-color: #121212;
 <span id="autosaveText">自动保存已开启</span>
 </span>
 </div>
-<p class="text-[11px] text-gray-500">九宫格纯日常浏览 · 第二栏「动态」专属开场白跳转 · 刷新不丢进度</p>
+<p class="text-[11px] text-gray-500">支持图片与视频混排轮播 · 视频无声可绑独立声音直链 · 第二栏「动态」专属开场跳转</p>
 </div>
 </div>
 
@@ -175,6 +175,9 @@ background-color: #121212;
 清空 / 草稿
 </button>
 <button onclick="downloadEditorSelf()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">下载编辑器 (.html)</button>
+<button onclick="openRegexExportModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
+导出酒馆正则
+</button>
 <button onclick="openExportModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0095f6] hover:bg-[#1877f2] text-white transition shadow-sm">
 导出酒馆 HTML
 </button>
@@ -257,38 +260,97 @@ background-color: #121212;
 </div>
 </div>
 
-<div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs items-center justify-center p-4">
-<div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-gray-200 flex flex-col max-h-[88vh]">
+<div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs items-center justify-center p-3 sm:p-4">
+<div class="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl border border-gray-200 flex flex-col max-h-[90vh]">
 <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
 <div>
-<h2 class="text-sm font-semibold text-gray-900">导出 SillyTavern `#0` 开场白纯净 HTML</h2>
-<p class="text-[11px] text-gray-500">已自动剥离顶部编辑栏 · 仅第二栏「动态」内置酒馆 `/swipe` 开场白跳转触发器</p>
+<h2 class="text-sm font-semibold text-gray-900">导出酒馆正则脚本 (.json / 查找正则式 / 替换格式) 与 HTML</h2>
+<p class="text-[11px] text-gray-500">支持 $1~$N 显式捕获变量正则、极简短标签触发正则、一键下载酒馆正则导入包与直贴 HTML</p>
 </div>
 <button onclick="closeExportModal()" class="w-7 h-7 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 text-base">&times;</button>
 </div>
 
-<div class="p-5 space-y-3 overflow-y-auto">
-<div class="flex flex-wrap items-center justify-between gap-2 bg-blue-50/70 border border-blue-100 rounded-xl px-3.5 py-2.5 text-xs text-blue-900">
-<div>
-<span class="font-semibold">集中图片字典 (`IMG_DICT`)：</span>
-<span>所有图片汇总在代码顶部，把图床直链（如 Catbox / GitHub / Postimages）填进字典即可随时换图。</span>
-</div>
-<label class="flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap">
-<input type="checkbox" id="chkPlaceholderBase64" onchange="refreshExportCode()" checked class="rounded text-blue-600" />
-<span>将本地上传图转为图床占位符（推荐，防卡顿）</span>
-</label>
+<div class="flex border-b border-gray-200 bg-gray-50 px-4 text-xs font-medium overflow-x-auto no-scrollbar">
+<button id="expTab_regex_vars" onclick="switchExportTab('regex_vars')" class="px-3.5 py-2.5 border-b-2 border-indigo-600 text-indigo-700 font-semibold whitespace-nowrap">1. 酒馆正则 ($1~$N 变量捕获式)</button>
+<button id="expTab_regex_tag" onclick="switchExportTab('regex_tag')" class="px-3.5 py-2.5 border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">2. 酒馆正则 (极简短标签式)</button>
+<button id="expTab_raw_html" onclick="switchExportTab('raw_html')" class="px-3.5 py-2.5 border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">3. 直贴 HTML 代码 (免正则)</button>
 </div>
 
+<div class="p-4 sm:p-5 space-y-3.5 overflow-y-auto text-xs">
+<div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+<div class="flex flex-wrap items-center gap-3">
+<label class="flex items-center gap-1.5">
+<span class="text-gray-600 font-medium">正则名称:</span>
+<input type="text" id="regexScriptName" value="IG主页开场白美化" oninput="refreshExportCode()" class="px-2 py-1 rounded border border-gray-300 bg-white text-xs w-40 font-medium" />
+</label>
+<label id="shortTagInputWrap" class="hidden items-center gap-1.5">
+<span class="text-gray-600 font-medium">触发短标签:</span>
+<input type="text" id="regexShortTag" value="<ig_opening>" oninput="refreshExportCode()" class="px-2 py-1 rounded border border-gray-300 bg-white text-xs w-32 font-mono" />
+</label>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+<label id="wrapFenceLabel" class="flex items-center gap-1.5 cursor-pointer font-medium text-indigo-900">
+<input type="checkbox" id="chkWrapHtmlFence" onchange="refreshExportCode()" checked class="rounded text-indigo-600" />
+<span>外包 ```html 代码块 (适配酒馆助手渲染)</span>
+</label>
+<label class="flex items-center gap-1.5 cursor-pointer font-medium text-gray-700">
+<input type="checkbox" id="chkPlaceholderBase64" onchange="refreshExportCode()" checked class="rounded text-blue-600" />
+<span>本地上传图转图床占位符</span>
+</label>
+</div>
+</div>
+
+<div id="regexExportPane" class="space-y-3.5">
+<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-indigo-50/80 border border-indigo-100 text-indigo-900">
+<span id="regexModeDesc">已自动将当前资料、开场动态、九宫格、快拍与私信逐项映射为显式编号捕获组，在酒馆 #0 楼直接改字或换图链即可生效。</span>
+<button id="btnToggleVarMap" onclick="toggleRegexVarMap()" class="text-indigo-700 font-semibold hover:underline whitespace-nowrap">查看 $1~$N 变量对照表</button>
+</div>
+
+<div id="regexVarMapBox" class="hidden p-3 rounded-xl bg-gray-50 border border-gray-200 max-h-40 overflow-y-auto font-mono text-[11px] text-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-1"></div>
+
+<div class="space-y-1.5">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-gray-800">① 查找正则表达式 (Find Regex)</span>
+<button onclick="copyTextById('findRegexTextarea', '已复制查找正则表达式')" class="px-2.5 py-1 rounded-md bg-gray-900 hover:bg-gray-800 text-white font-medium transition">复制查找正则式</button>
+</div>
+<textarea id="findRegexTextarea" readonly class="w-full h-20 font-mono text-[11px] p-2.5 rounded-xl bg-gray-950 text-emerald-300 border border-gray-800 focus:outline-none leading-relaxed"></textarea>
+</div>
+
+<div class="space-y-1.5">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-gray-800">② 替换为 / 正则替换格式 (Replace String)</span>
+<button onclick="copyTextById('replaceRegexTextarea', '已复制正则替换格式代码')" class="px-2.5 py-1 rounded-md bg-gray-900 hover:bg-gray-800 text-white font-medium transition">复制替换格式</button>
+</div>
+<textarea id="replaceRegexTextarea" readonly class="w-full h-36 font-mono text-[11px] p-2.5 rounded-xl bg-gray-950 text-gray-100 border border-gray-800 focus:outline-none leading-relaxed"></textarea>
+</div>
+
+<div class="space-y-1.5">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-gray-800">③ 第 #0 楼开场白填写文本 (粘贴到角色卡 First Message)</span>
+<button onclick="copyTextById('firstMesTriggerTextarea', '已复制 #0 楼开场白文本')" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition">复制 #0 楼开场白文本</button>
+</div>
+<textarea id="firstMesTriggerTextarea" readonly class="w-full h-32 font-mono text-[11px] p-2.5 rounded-xl bg-slate-900 text-amber-200 border border-slate-800 focus:outline-none leading-relaxed"></textarea>
+</div>
+</div>
+
+<div id="rawHtmlExportPane" class="hidden space-y-2">
+<div class="px-3 py-2 rounded-lg bg-blue-50/80 border border-blue-100 text-blue-900">
+直贴模式无需配置酒馆正则，顶部内置集中式 `IMG_DICT` 图片字典，直接粘贴进酒馆角色卡第 `#0` 张开场白（或外包 ```html 代码块）即可运行。
+</div>
 <textarea id="exportTextarea" readonly class="w-full h-72 font-mono text-[11px] p-3.5 rounded-xl bg-gray-950 text-gray-100 border border-gray-800 focus:outline-none leading-relaxed"></textarea>
+</div>
 </div>
 
 <div class="px-5 py-3.5 border-t border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-2">
-<span class="text-[11px] text-gray-500">用法：粘贴进酒馆角色卡第 `#0` 张开场白，在第二栏动态点击按钮即可跳往 `#1 / #2 / #3...` 分支开场</span>
-<div class="flex items-center gap-2">
-<button onclick="downloadStandaloneHtml()" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
+<span id="exportFooterHint" class="text-[11px] text-gray-500">用法：酒馆「扩展 → 正则 → 导入」下载的 .json，再把上方 ③ 贴进角色卡 #0 第一句话</span>
+<div class="flex items-center gap-2 flex-wrap">
+<button id="btnDownloadRegexJson" onclick="downloadRegexScriptJson()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-xs">
+下载酒馆正则 (.json)
+</button>
+<button onclick="downloadStandaloneHtml()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
 下载开场白 .html
 </button>
-<button onclick="copyExportCode()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#0095f6] hover:bg-[#1877f2] text-white transition">
+<button onclick="copyExportCode()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0095f6] hover:bg-[#1877f2] text-white transition">
 一键复制酒馆代码
 </button>
 </div>
@@ -296,11 +358,11 @@ background-color: #121212;
 </div>
 </div>
 
-<div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-gray-900/95 text-white text-xs font-medium shadow-lg transition-all text-center max-w-md">
+<div id="toastBox"  class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-gray-900/95 text-white text-xs font-medium shadow-lg transition-all text-center max-w-md">
 已更新
 </div>
 
-<input type="file" id="hiddenFileInput" accept="image/*" class="hidden" onchange="handleGlobalFilePicked(event)" />
+<input type="file" id="hiddenFileInput" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" onchange="handleGlobalFilePicked(event)" />
 <input type="file" id="hiddenJsonInput" accept=".json,application/json" class="hidden" onchange="handleImportDraftJson(event)" />
 
 <script>
@@ -488,6 +550,8 @@ openingFeeds: [
 {
 id: "open_1",
 swipeIndex: 1,
+audioUrl: "demo:rain",
+audioTitle: "许砚舟 · 窗外雨声原声",
 buttonText: "切入此开场",
 aspect: "1:1",
 location: "旧城区 · 银饰暗房工作室",
@@ -505,6 +569,8 @@ comments: [
 {
 id: "open_2",
 swipeIndex: 2,
+audioUrl: "",
+audioTitle: "",
 buttonText: "切入此开场",
 aspect: "1:1",
 location: "南巷 17 号 · 街角夜雨",
@@ -519,6 +585,8 @@ comments: []
 {
 id: "open_3",
 swipeIndex: 3,
+audioUrl: "",
+audioTitle: "",
 buttonText: "切入此开场",
 aspect: "1:1",
 location: "海岸线末班列车",
@@ -677,6 +745,8 @@ openingFeeds: [
 id: "open_" + Date.now(),
 swipeIndex: 1,
 buttonText: "切入此开场",
+audioUrl: "",
+audioTitle: "",
 aspect: "1:1",
 location: "开场地点 / 情境",
 date: "刚刚",
@@ -749,7 +819,7 @@ dm: state.dm
 }));
 
 if (stripLargeDataImages) {
-const cleanImg = (src) => (src && src.startsWith("data:image/jpeg")) ? DEMO_IMAGES.coffee : src;
+const cleanImg = (src) => (src && (src.startsWith("data:image/jpeg") || src.startsWith("data:video/") || src.startsWith("data:audio/"))) ? DEMO_IMAGES.coffee : src;
 payload.profile.avatar = (payload.profile.avatar && payload.profile.avatar.startsWith("data:image/jpeg")) ? DEMO_IMAGES.avatar : payload.profile.avatar;
 (payload.profile.avatarStories || []).forEach(s => { s.img = cleanImg(s.img); });
 (payload.highlights || []).forEach(h => {
@@ -970,6 +1040,194 @@ return;
 showToast("已触发开场白跳转 → 切换至酒馆第 #" + targetIdx + " 号开场白");
 }
 
+
+// --- VIDEO & DIRECT AUDIO LINK ENGINE ---
+function isVideoMedia(src) {
+  if (!src) return false;
+  const u = String(src).trim().toLowerCase();
+  if (u.startsWith("data:video/")) return true;
+  if (u.indexOf("#video") !== -1) return true;
+  return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u);
+}
+
+let activeSoundItemId = null;
+let sharedExtAudio = null;
+let demoRainCtx = null;
+let demoRainNode = null;
+let editorPreviewAudioUrl = null;
+
+function stopDemoRainSynth() {
+  if (demoRainNode) {
+    try { demoRainNode.stop(); demoRainNode.disconnect(); } catch (e) {}
+    demoRainNode = null;
+  }
+  if (demoRainCtx) {
+    try { demoRainCtx.close(); } catch (e) {}
+    demoRainCtx = null;
+  }
+}
+
+function startDemoRainSynth() {
+  stopDemoRainSynth();
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    demoRainCtx = new AC();
+    const bufferSize = demoRainCtx.sampleRate * 2;
+    const buffer = demoRainCtx.createBuffer(1, bufferSize, demoRainCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0.0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + (0.03 * white)) / 1.03;
+      lastOut = data[i];
+      data[i] *= 0.45;
+    }
+    const noise = demoRainCtx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+    const filter = demoRainCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 950;
+    const gain = demoRainCtx.createGain();
+    gain.gain.value = 0.25;
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(demoRainCtx.destination);
+    noise.start(0);
+    demoRainNode = noise;
+  } catch (e) {}
+}
+
+function stopAllActiveAudio() {
+  stopDemoRainSynth();
+  editorPreviewAudioUrl = null;
+  if (sharedExtAudio) {
+    try { sharedExtAudio.pause(); sharedExtAudio.currentTime = 0; } catch (e) {}
+  }
+  document.querySelectorAll("#igCardRoot video").forEach(function(v) {
+    v.muted = true;
+  });
+  activeSoundItemId = null;
+  syncSpeakerButtonsUi();
+}
+
+function syncSpeakerButtonsUi() {
+  document.querySelectorAll("[data-sound-btn]").forEach(function(btn) {
+    const id = btn.getAttribute("data-sound-btn");
+    const on = (activeSoundItemId === id);
+    btn.innerHTML = on
+      ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>'
+      : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>';
+  });
+}
+
+function toggleMediaSound(itemId, event) {
+  if (event) event.stopPropagation();
+  if (activeSoundItemId === itemId) {
+    stopAllActiveAudio();
+    return;
+  }
+
+  stopAllActiveAudio();
+
+  let item = null;
+  if (itemId === "__story__") {
+    const sm = state.storyModal;
+    item = (sm.open && sm.items[sm.index]) ? sm.items[sm.index] : null;
+  } else {
+    item = findAnyItemById(itemId);
+  }
+  if (!item) return;
+
+  const audioUrl = (item.audioUrl || "").trim();
+  const vidEl = document.querySelector('video[data-vid-owner="' + itemId + '"]');
+
+  if (audioUrl) {
+    // External direct audio link (or built-in demo:rain ambient) drives sound!
+    if (vidEl) {
+      vidEl.muted = true;
+      if (vidEl.paused) { vidEl.play().catch(function(){}); }
+    }
+    if (audioUrl === "demo:rain") {
+      startDemoRainSynth();
+      activeSoundItemId = itemId;
+      syncSpeakerButtonsUi();
+      showToast("正在播放内置雨声示例（粘贴 .mp3 直链后即播你的音频）");
+      return;
+    }
+    if (!sharedExtAudio) {
+      sharedExtAudio = new Audio();
+      sharedExtAudio.loop = true;
+    }
+    sharedExtAudio.src = audioUrl;
+    sharedExtAudio.loop = true;
+    sharedExtAudio.play().then(function() {
+      activeSoundItemId = itemId;
+      syncSpeakerButtonsUi();
+    }).catch(function() {
+      showToast("声音直链无法播放，请确认是可直连的 .mp3/.wav/.ogg/.m4a 链接");
+    });
+  } else if (vidEl) {
+    // No external audioUrl -> unmute the <video> native audio track
+    vidEl.muted = false;
+    vidEl.play().then(function() {
+      activeSoundItemId = itemId;
+      syncSpeakerButtonsUi();
+    }).catch(function() {
+      showToast("视频原声开启失败，若视频本身无声请在右侧绑定声音直链");
+    });
+  }
+}
+
+function toggleInlineVideoPlay(videoEl, itemId, event) {
+  if (event) event.stopPropagation();
+  if (!videoEl) return;
+  const badge = videoEl.parentElement && videoEl.parentElement.querySelector(".vid-pause-indicator");
+  if (videoEl.paused) {
+    videoEl.play().catch(function(){});
+    if (badge) badge.classList.add("hidden");
+    if (activeSoundItemId === itemId && sharedExtAudio && sharedExtAudio.paused) {
+      sharedExtAudio.play().catch(function(){});
+    }
+  } else {
+    videoEl.pause();
+    if (badge) badge.classList.remove("hidden");
+    if (activeSoundItemId === itemId && sharedExtAudio && !sharedExtAudio.paused) {
+      sharedExtAudio.pause();
+    }
+  }
+}
+
+function previewAudioUrlInEditor(rawUrl) {
+  const url = (rawUrl || "").trim();
+  if (!url) {
+    showToast("请先填写声音直链 URL (如 https://.../bgm.mp3)");
+    return;
+  }
+  if (editorPreviewAudioUrl === url) {
+    stopAllActiveAudio();
+    showToast("已停止试听");
+    return;
+  }
+  stopAllActiveAudio();
+  editorPreviewAudioUrl = url;
+  if (url === "demo:rain") {
+    startDemoRainSynth();
+    showToast("正在试听内置雨声示例（再点一次停止）");
+    return;
+  }
+  if (!sharedExtAudio) sharedExtAudio = new Audio();
+  sharedExtAudio.src = url;
+  sharedExtAudio.loop = false;
+  sharedExtAudio.play().then(function() {
+    showToast("正在试听声音直链（再点一次停止）");
+  }).catch(function() {
+    editorPreviewAudioUrl = null;
+    showToast("试听失败：请检查音频直链是否有效或允许跨域播放");
+  });
+}
+
 function pickLocalImage(cb) {
 pendingFileCallback = cb;
 const input = document.getElementById("hiddenFileInput");
@@ -980,39 +1238,51 @@ input.click();
 }
 
 function handleGlobalFilePicked(event) {
-const file = event.target.files && event.target.files[0];
-if (!file || !pendingFileCallback) return;
-const reader = new FileReader();
-reader.onload = function(e) {
-const img = new Image();
-img.onload = function() {
-const maxSide = 960;
-let w = img.width;
-let h = img.height;
-if (w > maxSide || h > maxSide) {
-if (w >= h) {
-h = Math.round((h * maxSide) / w);
-w = maxSide;
-} else {
-w = Math.round((w * maxSide) / h);
-h = maxSide;
-}
-}
-const canvas = document.createElement("canvas");
-canvas.width = w;
-canvas.height = h;
-const ctx = canvas.getContext("2d");
-ctx.drawImage(img, 0, 0, w, h);
-const compressed = canvas.toDataURL("image/jpeg", 0.82);
-const fn = pendingFileCallback;
-pendingFileCallback = null;
-fn(compressed);
-scheduleAutosave();
-showToast("图片已插入并自动暂存");
-};
-img.src = e.target.result;
-};
-reader.readAsDataURL(file);
+  const file = event.target.files && event.target.files[0];
+  if (!file || !pendingFileCallback) return;
+  if (file.type && file.type.startsWith("video/")) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const fn = pendingFileCallback;
+      pendingFileCallback = null;
+      fn(e.target.result);
+      scheduleAutosave();
+      showToast("本地视频已载入预览（导出酒馆建议换用图床/网盘 .mp4 直链）");
+    };
+    reader.readAsDataURL(file);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const maxSide = 960;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxSide || h > maxSide) {
+        if (w >= h) {
+          h = Math.round((h * maxSide) / w);
+          w = maxSide;
+        } else {
+          w = Math.round((w * maxSide) / h);
+          h = maxSide;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL("image/jpeg", 0.82);
+      const fn = pendingFileCallback;
+      pendingFileCallback = null;
+      fn(compressed);
+      scheduleAutosave();
+      showToast("图片已插入并自动暂存");
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 function findAnyItemById(itemId) {
@@ -1022,6 +1292,7 @@ return state.openingFeeds.find(o => o.id === itemId) || state.posts.find(p => p.
 function displayUrlValue(src) {
 if (!src) return "";
 if (src.startsWith("data:image/svg+xml")) return "[默认矢量占位图 - 可粘贴图床直链或点右侧换图]";
+if (src.startsWith("data:video/")) return "[本地上传视频 - 导出建议填 .mp4 直链]";
 if (src.startsWith("data:")) return "[本地上传图片]";
 return src;
 }
@@ -1078,6 +1349,7 @@ renderIgCard();
 
 // 5. INSTAGRAM CARD INTERACTIVE ACTIONS
 function switchIgTab(tab) {
+  stopAllActiveAudio();
 state.activeIgTab = tab;
 state.activeSubView = "main";
 renderIgCard();
@@ -1096,16 +1368,19 @@ renderIgCard();
 }
 
 function backToProfileMain() {
+  stopAllActiveAudio();
 state.activeSubView = "main";
 renderIgCard();
 }
 
 function openDmView() {
+  stopAllActiveAudio();
 state.activeSubView = "dm";
 renderIgCard();
 }
 
 function stepCarousel(itemId, delta, event) {
+  if (activeSoundItemId === itemId && !(findAnyItemById(itemId) && findAnyItemById(itemId).audioUrl)) stopAllActiveAudio();
 if (event) event.stopPropagation();
 const item = findAnyItemById(itemId);
 if (!item || item.images.length <= 1) return;
@@ -1185,6 +1460,7 @@ renderIgCard();
 }
 
 function closeStoryModal() {
+  stopAllActiveAudio();
 state.storyModal.open = false;
 renderIgCard();
 }
@@ -1227,23 +1503,48 @@ ${post.location ? `<div class="text-[11px] ig-muted truncate">${escapeHtml(post.
 </div>
 
 <div class="relative w-full ${aspectClass} bg-neutral-900 overflow-hidden select-none" ondblclick="doubleTapLike('${post.id}', this)">
-<img src="${escapeHtml(currentImg)}" alt="post" class="w-full h-full object-cover" />
+${isVideoMedia(currentImg) ? `
+  <video src="${escapeHtml(currentImg)}" data-vid-owner="${post.id}" autoplay loop muted playsinline preload="metadata" onclick="toggleInlineVideoPlay(this, '${post.id}', event)" class="w-full h-full object-cover cursor-pointer"></video>
+  <div class="vid-pause-indicator hidden pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+    <div class="w-12 h-12 rounded-full bg-black/55 text-white flex items-center justify-center">
+      <svg class="w-6 h-6 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    </div>
+  </div>
+` : `
+  <img src="${escapeHtml(currentImg)}" alt="post" class="w-full h-full object-cover" />
+`}
 
 ${totalImgs > 1 ? `
-<div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-medium">
-${idx + 1}/${totalImgs}
-</div>
-<button onclick="stepCarousel('${post.id}', -1, event)" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition" aria-label="上一张">
-<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
-</button>
-<button onclick="stepCarousel('${post.id}', 1, event)" class="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition" aria-label="下一张">
-<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
-</button>
-<div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
-${post.images.map((_, dotIdx) => `
-<span class="w-1.5 h-1.5 rounded-full ${dotIdx === idx ? 'bg-[#0095f6] scale-110' : 'bg-white/60'} transition"></span>
-`).join("")}
-</div>
+  <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-medium">
+    ${idx + 1}/${totalImgs}
+  </div>
+  <button onclick="stepCarousel('${post.id}', -1, event)" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition" aria-label="上一张">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <button onclick="stepCarousel('${post.id}', 1, event)" class="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition" aria-label="下一张">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+  <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+    ${post.images.map((_, dotIdx) => `
+      <span class="w-1.5 h-1.5 rounded-full ${dotIdx === idx ? 'bg-[#0095f6] scale-110' : 'bg-white/60'} transition"></span>
+    `).join("")}
+  </div>
+` : ""}
+
+${(post.audioTitle && (isVideoMedia(currentImg) || post.audioUrl)) ? `
+  <div onclick="toggleMediaSound('${post.id}', event)" class="cursor-pointer absolute bottom-3 left-3 max-w-[70%] px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs text-white text-[11px] flex items-center gap-1.5 truncate">
+    <span>♪</span>
+    <span class="truncate">${escapeHtml(post.audioTitle)}</span>
+  </div>
+` : ""}
+
+${(isVideoMedia(currentImg) || (post.audioUrl && post.audioUrl.trim())) ? `
+  <button data-sound-btn="${post.id}" onclick="toggleMediaSound('${post.id}', event)" class="absolute bottom-3 right-3 w-7 h-7 rounded-full bg-black/65 hover:bg-black/80 text-white flex items-center justify-center transition z-10" aria-label="声音开关" title="开启/关闭声音">
+    ${activeSoundItemId === post.id
+      ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>'
+      : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>'
+    }
+  </button>
 ` : ""}
 </div>
 
@@ -1459,7 +1760,7 @@ ${state.highlights.map(hl => `
 <button onclick="openHighlightStory('${hl.id}')" class="flex flex-col items-center gap-1 shrink-0 w-[62px] group focus:outline-none">
 <div class="ig-story-ring-inactive p-[2px] rounded-full">
 <div class="p-[2px] rounded-full ${state.darkTheme ? 'bg-black' : 'bg-white'}">
-<img src="${escapeHtml(hl.cover)}" alt="${escapeHtml(hl.title)}" class="w-[54px] h-[54px] rounded-full object-cover group-active:scale-95 transition" />
+${isVideoMedia(hl.cover) ? `<video src="${escapeHtml(hl.cover)}" muted playsinline preload="metadata" class="w-[54px] h-[54px] rounded-full object-cover pointer-events-none"></video>` : `<img src="${escapeHtml(hl.cover)}" alt="${escapeHtml(hl.title)}" class="w-[54px] h-[54px] rounded-full object-cover group-active:scale-95 transition" />`}
 </div>
 </div>
 <span class="text-[11px] truncate w-full text-center">${escapeHtml(hl.title)}</span>
@@ -1496,16 +1797,26 @@ ${state.openingFeeds.length > 0 ? state.openingFeeds.map(item => renderFeedPostH
 <div class="grid grid-cols-3 gap-[1.5px] ${state.darkTheme ? 'bg-black' : 'bg-white'}">
 ${activeGridList.length > 0 ? activeGridList.map(post => `
 <button onclick="openPostDetail('${post.id}')" class="relative ${gridRatioClass} w-full overflow-hidden bg-neutral-200 group focus:outline-none">
-<img src="${escapeHtml(post.images[0] || DEMO_IMAGES.coffee)}" alt="grid tile" class="w-full h-full object-cover group-hover:brightness-95 transition duration-200" />
+${isVideoMedia(post.images[0]) ? `
+  <video src="${escapeHtml(post.images[0])}" muted playsinline preload="metadata" class="w-full h-full object-cover pointer-events-none group-hover:brightness-95 transition duration-200"></video>
+` : `
+  <img src="${escapeHtml(post.images[0] || DEMO_IMAGES.coffee)}" alt="grid tile" class="w-full h-full object-cover group-hover:brightness-95 transition duration-200" />
+`}
 ${post.pinned ? `
-<span class="absolute top-1.5 right-1.5 text-white drop-shadow" title="置顶">
-<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>
-</span>
+  <span class="absolute top-1.5 right-1.5 text-white drop-shadow" title="置顶">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>
+  </span>
+` : (post.images.some(isVideoMedia) ? `
+  <span class="absolute top-1.5 right-1.5 text-white drop-shadow" title="视频">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+  </span>
 ` : (post.images.length > 1 ? `
-<span class="absolute top-1.5 right-1.5 text-white drop-shadow" title="多图">
-<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-2 16H4a1 1 0 0 1-1-1V6H1v12a3 3 0 0 0 3 3h13v-2z"/></svg>
-</span>
-` : "")}
+  <span class="absolute top-1.5 right-1.5 text-white drop-shadow" title="多图">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-2 16H4a1 1 0 0 1-1-1V6H1v12a3 3 0 0 0 3 3h13v-2z"/></svg>
+  </span>
+` : ((post.audioUrl && post.audioUrl.trim()) ? `
+  <span class="absolute top-1.5 right-1.5 text-white drop-shadow text-xs font-bold" title="附带声音">♪</span>
+` : "")))}
 </button>
 `).join("") : `
 <div class="col-span-3 py-12 text-center text-xs ig-muted">暂无照片</div>
@@ -1517,38 +1828,53 @@ ${post.pinned ? `
 
 let storyOverlayHtml = "";
 if (state.storyModal.open && state.storyModal.items.length > 0) {
-const curItem = state.storyModal.items[state.storyModal.index] || state.storyModal.items[0];
-storyOverlayHtml = `
-<div class="absolute inset-0 z-40 bg-black text-white flex flex-col justify-between select-none">
-<div class="p-3 bg-gradient-to-b from-black/75 to-transparent z-10">
-<div class="flex gap-1 mb-2.5">
-${state.storyModal.items.map((_, idx) => `
-<div class="h-[2px] flex-1 rounded-full ${idx <= state.storyModal.index ? 'bg-white' : 'bg-white/35'}"></div>
-`).join("")}
-</div>
-<div class="flex items-center justify-between">
-<div class="flex items-center gap-2">
-<img src="${escapeHtml(p.avatar)}" alt="" class="w-7 h-7 rounded-full object-cover border border-white/40" />
-<span class="text-xs font-semibold">${escapeHtml(state.storyModal.title)}</span>
-<span class="text-[11px] text-white/70">${escapeHtml(curItem.time || "")}</span>
-</div>
-<button onclick="closeStoryModal()" class="w-7 h-7 flex items-center justify-center text-xl leading-none text-white/90">&times;</button>
-</div>
-</div>
+  const curItem = state.storyModal.items[state.storyModal.index] || state.storyModal.items[0];
+  const hasStorySound = isVideoMedia(curItem.img) || Boolean(curItem.audioUrl && curItem.audioUrl.trim());
+  storyOverlayHtml = `
+    <div class="absolute inset-0 z-40 bg-black text-white flex flex-col justify-between select-none">
+      <div class="p-3 bg-gradient-to-b from-black/75 to-transparent z-10">
+        <div class="flex gap-1 mb-2.5">
+          ${state.storyModal.items.map((_, idx) => `
+            <div class="h-[2px] flex-1 rounded-full ${idx <= state.storyModal.index ? 'bg-white' : 'bg-white/35'}"></div>
+          `).join("")}
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <img src="${escapeHtml(p.avatar)}" alt="" class="w-7 h-7 rounded-full object-cover border border-white/40" />
+            <span class="text-xs font-semibold">${escapeHtml(state.storyModal.title)}</span>
+            <span class="text-[11px] text-white/70">${escapeHtml(curItem.time || "")}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            ${hasStorySound ? `
+              <button data-sound-btn="__story__" onclick="toggleMediaSound('__story__', event)" class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white" title="快拍声音开关">
+                ${activeSoundItemId === '__story__'
+                  ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>'
+                  : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>'
+                }
+              </button>
+            ` : ""}
+            <button onclick="closeStoryModal()" class="w-7 h-7 flex items-center justify-center text-xl leading-none text-white/90">&times;</button>
+          </div>
+        </div>
+      </div>
 
-<div class="relative flex-1 flex items-center justify-center overflow-hidden bg-black">
-<img src="${escapeHtml(curItem.img)}" alt="story" class="w-full h-full object-cover" />
-<div onclick="stepStory(-1)" class="absolute inset-y-0 left-0 w-1/3 cursor-pointer" title="上一条"></div>
-<div onclick="stepStory(1)" class="absolute inset-y-0 right-0 w-2/3 cursor-pointer" title="下一条"></div>
-</div>
+      <div class="relative flex-1 flex items-center justify-center overflow-hidden bg-black">
+        ${isVideoMedia(curItem.img) ? `
+          <video src="${escapeHtml(curItem.img)}" data-vid-owner="__story__" autoplay loop muted playsinline preload="metadata" class="w-full h-full object-cover"></video>
+        ` : `
+          <img src="${escapeHtml(curItem.img)}" alt="story" class="w-full h-full object-cover" />
+        `}
+        <div onclick="stopAllActiveAudio(); stepStory(-1)" class="absolute inset-y-0 left-0 w-1/3 cursor-pointer" title="上一条"></div>
+        <div onclick="stopAllActiveAudio(); stepStory(1)" class="absolute inset-y-0 right-0 w-2/3 cursor-pointer" title="下一条"></div>
+      </div>
 
-${curItem.caption ? `
-<div class="p-4 bg-gradient-to-t from-black/85 via-black/50 to-transparent text-xs leading-relaxed">
-${escapeHtml(curItem.caption)}
-</div>
-` : ""}
-</div>
-`;
+      ${curItem.caption ? `
+        <div class="p-4 bg-gradient-to-t from-black/85 via-black/50 to-transparent text-xs leading-relaxed">
+          ${escapeHtml(curItem.caption)}
+        </div>
+      ` : ""}
+    </div>
+  `;
 }
 
 root.innerHTML = innerHtml + storyOverlayHtml;
@@ -1599,6 +1925,8 @@ state.openingFeeds.push({
 id: "open_" + Date.now(),
 swipeIndex: nextSwipe,
 buttonText: "切入此开场",
+audioUrl: "",
+audioTitle: "",
 aspect: "1:1",
 location: "新开场地点",
 date: "刚刚",
@@ -1698,6 +2026,8 @@ state.posts.unshift({
 id: newId,
 pinned: false,
 tab: "grid",
+audioUrl: "",
+audioTitle: "",
 aspect: "1:1",
 location: "新地点",
 date: "刚刚",
@@ -1871,6 +2201,49 @@ renderIgCard();
 renderEditor();
 }
 
+
+function toggleOpeningMediaVideoFlag(idx, imgIdx) {
+  const cur = state.openingFeeds[idx].images[imgIdx] || "";
+  if (cur.startsWith("data:")) {
+    showToast("本地文件已根据格式自动识别图片/视频");
+    return;
+  }
+  if (cur.indexOf("#video") !== -1) {
+    state.openingFeeds[idx].images[imgIdx] = cur.replace(/#video/ig, "");
+  } else {
+    state.openingFeeds[idx].images[imgIdx] = cur + "#video";
+  }
+  scheduleAutosave();
+  renderIgCard();
+  renderEditor();
+}
+
+function togglePostMediaVideoFlag(idx, imgIdx) {
+  const cur = state.posts[idx].images[imgIdx] || "";
+  if (cur.startsWith("data:")) {
+    showToast("本地文件已根据格式自动识别图片/视频");
+    return;
+  }
+  if (cur.indexOf("#video") !== -1) {
+    state.posts[idx].images[imgIdx] = cur.replace(/#video/ig, "");
+  } else {
+    state.posts[idx].images[imgIdx] = cur + "#video";
+  }
+  scheduleAutosave();
+  renderIgCard();
+  renderEditor();
+}
+
+function updateHighlightAudioUrl(idx, val) {
+  if (!state.highlights[idx]) return;
+  state.highlights[idx].audioUrl = val.trim();
+  if (state.highlights[idx].items && state.highlights[idx].items[0]) {
+    state.highlights[idx].items[0].audioUrl = val.trim();
+  }
+  scheduleAutosave();
+  renderIgCard();
+}
+
 function renderEditor() {
 const body = document.getElementById("editorBody");
 if (!body) return;
@@ -1973,21 +2346,35 @@ ${state.openingFeeds.map((op, idx) => `
 </div>
 
 <div class="space-y-1.5">
-<div class="text-[11px] font-medium text-gray-600">已插入图片 (${op.images.length} 张，多张自动开启左右轮播)：</div>
+<div class="text-[11px] font-medium text-gray-600">已插入图片 / 视频 (${op.images.length} 项，支持图片与 .mp4/.webm 视频混排轮播)：</div>
 ${op.images.map((imgSrc, imgIdx) => `
-<div class="flex items-center gap-2 bg-white p-1.5 rounded-lg border border-gray-200">
-<img src="${escapeHtml(imgSrc)}" alt="" class="w-10 h-10 rounded object-cover shrink-0 border border-gray-200" />
-<input type="text" value="${escapeHtml(displayUrlValue(imgSrc))}" onfocus="if(this.value.startsWith('[')) this.value=''" onchange="updateOpeningImageUrl(${idx}, ${imgIdx}, this.value)" placeholder="粘贴图床 URL 直链..." class="flex-1 px-2 py-1 rounded border border-gray-200 text-[11px]" />
-<button onclick="replaceOpeningImageLocal(${idx}, ${imgIdx})" class="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 whitespace-nowrap">换图</button>
-<button onclick="removeOpeningImage(${idx}, ${imgIdx})" class="px-1.5 py-1 text-gray-400 hover:text-red-600">&times;</button>
-</div>
+  <div class="flex items-center gap-2 bg-white p-1.5 rounded-lg border border-gray-200">
+    ${isVideoMedia(imgSrc) ? `
+      <video src="${escapeHtml(imgSrc)}" muted playsinline preload="metadata" class="w-10 h-10 rounded object-cover shrink-0 border border-gray-200 bg-black"></video>
+    ` : `
+      <img src="${escapeHtml(imgSrc)}" alt="" class="w-10 h-10 rounded object-cover shrink-0 border border-gray-200" />
+    `}
+    <input type="text" value="${escapeHtml(displayUrlValue(imgSrc))}" onfocus="if(this.value.startsWith('[')) this.value=''" onchange="updateOpeningImageUrl(${idx}, ${imgIdx}, this.value)" placeholder="粘贴图片或视频(.mp4/.webm)直链..." class="flex-1 px-2 py-1 rounded border border-gray-200 text-[11px]" />
+    <button onclick="toggleOpeningMediaVideoFlag(${idx}, ${imgIdx})" class="px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap ${isVideoMedia(imgSrc) ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}" title="无后缀视频直链可点此强制标记为视频">${isVideoMedia(imgSrc) ? '视频' : '图片'}</button>
+    <button onclick="replaceOpeningImageLocal(${idx}, ${imgIdx})" class="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 whitespace-nowrap">替换</button>
+    <button onclick="removeOpeningImage(${idx}, ${imgIdx})" class="px-1.5 py-1 text-gray-400 hover:text-red-600">&times;</button>
+  </div>
 `).join("")}
 
 <div class="flex items-center gap-1.5 pt-1">
-<input type="text" id="newOpenImgUrl_${idx}" placeholder="粘贴新图片直链 URL 追加轮播图..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white" />
-<button onclick="addOpeningImageByUrl(${idx})" class="px-2.5 py-1.5 rounded-lg bg-gray-800 text-white whitespace-nowrap">添加直链</button>
-<button onclick="uploadOpeningImageLocal(${idx})" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white whitespace-nowrap">+ 本地传图</button>
+  <input type="text" id="newOpenImgUrl_${idx}" placeholder="粘贴图片或视频 (.mp4/.webm) 直链 URL 追加轮播..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white" />
+  <button onclick="addOpeningImageByUrl(${idx})" class="px-2.5 py-1.5 rounded-lg bg-gray-800 text-white whitespace-nowrap">添加直链</button>
+  <button onclick="uploadOpeningImageLocal(${idx})" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white whitespace-nowrap">+ 本地图/视频</button>
 </div>
+</div>
+
+<div class="p-2.5 rounded-lg bg-white border border-indigo-100 space-y-1.5">
+  <div class="text-[11px] font-medium text-indigo-900">声音直链配置（视频无声、浏览器禁原声或给图文配 BGM/语音时填写）：</div>
+  <div class="flex items-center gap-1.5">
+    <input type="text" value="${escapeHtml((op.audioUrl === 'demo:rain' ? 'demo:rain' : (op.audioUrl || '')))}" oninput="updateOpeningField(${idx}, 'audioUrl', this.value.trim())" placeholder="粘贴声音直链 URL (.mp3 / .m4a / .ogg / .wav)..." class="flex-1 px-2 py-1 rounded border border-gray-300 text-[11px]" />
+    <button onclick="previewAudioUrlInEditor(state.openingFeeds[${idx}].audioUrl)" class="px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium whitespace-nowrap">试听/停止</button>
+  </div>
+  <input type="text" value="${escapeHtml(op.audioTitle || '')}" oninput="updateOpeningField(${idx}, 'audioTitle', this.value)" placeholder="可选：左下角原声滚动名 (如：许砚舟 · 雨夜原声，留空仅显示右下角小喇叭)" class="w-full px-2 py-1 rounded border border-gray-200 text-[11px]" />
 </div>
 
 <div class="grid grid-cols-3 gap-2">
@@ -2037,21 +2424,34 @@ ${state.posts.map((post, idx) => `
 </div>
 
 <div class="space-y-1.5">
-<div class="text-[11px] font-medium text-gray-600">已插入图片 (${post.images.length} 张)：</div>
+<div class="text-[11px] font-medium text-gray-600">已插入图片 / 视频 (${post.images.length} 项，支持 .mp4/.webm 视频与多图轮播)：</div>
 ${post.images.map((imgSrc, imgIdx) => `
-<div class="flex items-center gap-2 bg-white p-1.5 rounded-lg border border-gray-200">
-<img src="${escapeHtml(imgSrc)}" alt="" class="w-10 h-10 rounded object-cover shrink-0 border border-gray-200" />
-<input type="text" value="${escapeHtml(displayUrlValue(imgSrc))}" onfocus="if(this.value.startsWith('[')) this.value=''" onchange="updatePostImageUrl(${idx}, ${imgIdx}, this.value)" placeholder="粘贴图床 URL 直链..." class="flex-1 px-2 py-1 rounded border border-gray-200 text-[11px]" />
-<button onclick="replacePostImageLocal(${idx}, ${imgIdx})" class="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 whitespace-nowrap">换图</button>
-<button onclick="removePostImage(${idx}, ${imgIdx})" class="px-1.5 py-1 text-gray-400 hover:text-red-600">&times;</button>
-</div>
+  <div class="flex items-center gap-2 bg-white p-1.5 rounded-lg border border-gray-200">
+    ${isVideoMedia(imgSrc) ? `
+      <video src="${escapeHtml(imgSrc)}" muted playsinline preload="metadata" class="w-10 h-10 rounded object-cover shrink-0 border border-gray-200 bg-black"></video>
+    ` : `
+      <img src="${escapeHtml(imgSrc)}" alt="" class="w-10 h-10 rounded object-cover shrink-0 border border-gray-200" />
+    `}
+    <input type="text" value="${escapeHtml(displayUrlValue(imgSrc))}" onfocus="if(this.value.startsWith('[')) this.value=''" onchange="updatePostImageUrl(${idx}, ${imgIdx}, this.value)" placeholder="粘贴图片或视频(.mp4/.webm)直链..." class="flex-1 px-2 py-1 rounded border border-gray-200 text-[11px]" />
+    <button onclick="togglePostMediaVideoFlag(${idx}, ${imgIdx})" class="px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap ${isVideoMedia(imgSrc) ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}" title="无后缀视频直链可点此强制标记为视频">${isVideoMedia(imgSrc) ? '视频' : '图片'}</button>
+    <button onclick="replacePostImageLocal(${idx}, ${imgIdx})" class="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 whitespace-nowrap">替换</button>
+    <button onclick="removePostImage(${idx}, ${imgIdx})" class="px-1.5 py-1 text-gray-400 hover:text-red-600">&times;</button>
+  </div>
 `).join("")}
 
 <div class="flex items-center gap-1.5 pt-1">
-<input type="text" id="newImgUrl_${idx}" placeholder="粘贴新图片直链 URL 追加轮播图..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white" />
-<button onclick="addPostImageByUrl(${idx})" class="px-2.5 py-1.5 rounded-lg bg-gray-800 text-white whitespace-nowrap">添加直链</button>
-<button onclick="uploadPostImageLocal(${idx})" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white whitespace-nowrap">+ 本地传图</button>
+  <input type="text" id="newImgUrl_${idx}" placeholder="粘贴图片或视频 (.mp4/.webm) 直链 URL 追加轮播..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white" />
+  <button onclick="addPostImageByUrl(${idx})" class="px-2.5 py-1.5 rounded-lg bg-gray-800 text-white whitespace-nowrap">添加直链</button>
+  <button onclick="uploadPostImageLocal(${idx})" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white whitespace-nowrap">+ 本地图/视频</button>
 </div>
+</div>
+
+<div class="p-2.5 rounded-lg bg-white border border-gray-200 space-y-1.5">
+  <div class="flex items-center gap-1.5">
+    <input type="text" value="${escapeHtml(post.audioUrl || '')}" oninput="updatePostField(${idx}, 'audioUrl', this.value.trim())" placeholder="可选：声音直链 URL (.mp3/.wav/.ogg，无声视频或图文配乐填此)" class="flex-1 px-2 py-1 rounded border border-gray-300 text-[11px]" />
+    <button onclick="previewAudioUrlInEditor(state.posts[${idx}].audioUrl)" class="px-2.5 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium whitespace-nowrap">试听</button>
+  </div>
+  <input type="text" value="${escapeHtml(post.audioTitle || '')}" oninput="updatePostField(${idx}, 'audioTitle', this.value)" placeholder="可选：左下角原声名 (如：深夜弹唱 Demo)" class="w-full px-2 py-1 rounded border border-gray-200 text-[11px]" />
 </div>
 
 <div class="grid grid-cols-3 gap-2">
@@ -2089,7 +2489,11 @@ ${state.highlights.map((hl, idx) => `
 <button onclick="removeHighlight(${idx})" class="text-red-600 hover:underline">删除</button>
 </div>
 </div>
-<input type="text" value="${hl.cover.startsWith('data:') ? '' : escapeHtml(hl.cover)}" oninput="updateHighlightCoverUrl(${idx}, this.value)" placeholder="或粘贴图片直链 URL..." class="w-full px-2.5 py-1 rounded border border-gray-300 bg-white" />
+<input type="text" value="${hl.cover.startsWith('data:') ? '' : escapeHtml(hl.cover)}" oninput="updateHighlightCoverUrl(${idx}, this.value)" placeholder="粘贴图片或视频 (.mp4/.webm) 直链 URL..." class="w-full px-2.5 py-1 rounded border border-gray-300 bg-white" />
+<div class="flex items-center gap-1.5">
+  <input type="text" value="${escapeHtml(hl.audioUrl || (hl.items[0] && hl.items[0].audioUrl) || '')}" oninput="updateHighlightAudioUrl(${idx}, this.value)" placeholder="可选：快拍声音直链 URL (.mp3/.wav/.ogg)" class="flex-1 px-2.5 py-1 rounded border border-gray-300 bg-white" />
+  <button onclick="previewAudioUrlInEditor(state.highlights[${idx}].audioUrl || (state.highlights[${idx}].items[0] && state.highlights[${idx}].items[0].audioUrl))" class="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 whitespace-nowrap">试听</button>
+</div>
 <input type="text" value="${escapeHtml((hl.items[0] && hl.items[0].caption) || '')}" oninput="updateHighlightCaption(${idx}, this.value)" placeholder="点开快拍后底部显示的文字签注..." class="w-full px-2.5 py-1 rounded border border-gray-300 bg-white" />
 </div>
 </div>
@@ -2142,250 +2546,762 @@ ${m.image ? `<button onclick="state.dm.messages[${idx}].image=''; scheduleAutosa
 
 // 8. CLEAN SILLYTAVERN #0 HTML GENERATOR & EXPORT
 function buildCleanTavernHtml(replaceBase64WithPlaceholders) {
-const imgDict = {};
-let counter = 1;
+  const imgDict = {};
+  let counter = 1;
 
-function registerImg(src, prefix) {
-if (!src) return "";
-for (const [k, v] of Object.entries(imgDict)) {
-if (v === src) return k;
-}
-const key = prefix + "_" + (counter++);
-if (replaceBase64WithPlaceholders && src.startsWith("data:image/jpeg")) {
-imgDict[key] = "https://在此替换为你的图床直链_" + key + ".jpg";
-} else {
-imgDict[key] = src;
-}
-return key;
-}
+  function registerMedia(src, prefix) {
+    if (!src || src === "demo:rain") return "";
+    for (const [k, v] of Object.entries(imgDict)) {
+      if (v === src) return k;
+    }
+    const key = prefix + "_" + (counter++);
+    if (replaceBase64WithPlaceholders && src.startsWith("data:image/jpeg")) {
+      imgDict[key] = "https://在此替换为你的图床直链_" + key + ".jpg";
+    } else if (replaceBase64WithPlaceholders && src.startsWith("data:video/")) {
+      imgDict[key] = "https://在此替换为你的视频直链_" + key + ".mp4";
+    } else {
+      imgDict[key] = src;
+    }
+    return key;
+  }
 
-const exportData = JSON.parse(JSON.stringify({
-darkTheme: state.darkTheme,
-gridAspect: state.gridAspect,
-profile: state.profile,
-highlights: state.highlights,
-openingFeeds: state.openingFeeds,
-posts: state.posts,
-dm: state.dm
-}));
+  const exportData = JSON.parse(JSON.stringify({
+    darkTheme: state.darkTheme,
+    gridAspect: state.gridAspect,
+    profile: state.profile,
+    highlights: state.highlights,
+    openingFeeds: state.openingFeeds,
+    posts: state.posts,
+    dm: state.dm
+  }));
 
-exportData.profile.avatar = registerImg(exportData.profile.avatar, "avatar");
-(exportData.profile.avatarStories || []).forEach(s => { s.img = registerImg(s.img, "story"); });
-(exportData.highlights || []).forEach(hl => {
-hl.cover = registerImg(hl.cover, "hl");
-(hl.items || []).forEach(it => { it.img = registerImg(it.img, "hl_item"); });
-});
-(exportData.openingFeeds || []).forEach(op => {
-op.images = (op.images || []).map(im => registerImg(im, "opening"));
-});
-(exportData.posts || []).forEach(p => {
-p.images = (p.images || []).map(im => registerImg(im, "post"));
-});
-(exportData.dm.messages || []).forEach(m => {
-if (m.image) m.image = registerImg(m.image, "dm");
-});
+  exportData.profile.avatar = registerMedia(exportData.profile.avatar, "avatar");
+  (exportData.profile.avatarStories || []).forEach(function(st) { st.img = registerMedia(st.img, "story"); });
+  (exportData.highlights || []).forEach(function(hl) {
+    hl.cover = registerMedia(hl.cover, "hl");
+    if (hl.audioUrl) hl.audioUrl = registerMedia(hl.audioUrl, "hl_audio");
+    (hl.items || []).forEach(function(it) {
+      it.img = registerMedia(it.img, "hl_item");
+      if (it.audioUrl) it.audioUrl = registerMedia(it.audioUrl, "hl_audio");
+    });
+  });
+  (exportData.openingFeeds || []).forEach(function(op) {
+    op.images = (op.images || []).map(function(im) { return registerMedia(im, "opening"); });
+    op.audioUrl = registerMedia(op.audioUrl, "open_audio");
+  });
+  (exportData.posts || []).forEach(function(p) {
+    p.images = (p.images || []).map(function(im) { return registerMedia(im, "post"); });
+    p.audioUrl = registerMedia(p.audioUrl, "post_audio");
+  });
+  (exportData.dm.messages || []).forEach(function(m) {
+    if (m.image) m.image = registerMedia(m.image, "dm");
+  });
 
-const uid = "st_ig_" + Math.floor(1000 + Math.random() * 9000);
+  const uid = "st_ig_" + Math.floor(1000 + Math.random() * 9000);
 
-return `<!-- Instagram 风格酒馆角色开场白 (粘贴至 SillyTavern #0 第一句话，第二栏「动态」点击即可跳转对应开场白) -->
+  return `<!-- Instagram 风格酒馆角色开场白 (支持图片/视频混排 + 独立声音直链 + 第二栏动态开场跳转) -->
 <div id="${uid}" class="st-ig-wrap ${exportData.darkTheme ? 'st-ig-dark' : ''}">
-<style>
-#${uid} {
-max-width: 465px;
-margin: 8px auto;
-background: #ffffff;
-color: #000000;
-border: 1px solid #dbdbdb;
-border-radius: 16px;
-overflow: hidden;
-font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-position: relative;
-line-height: 1.45;
-}
-#${uid}.st-ig-dark { background: #000000; color: #f5f5f5; border-color: #262626; }
-#${uid} * { box-sizing: border-box; }
-#${uid} .ig-b { border-color: #efefef; }
-#${uid}.st-ig-dark .ig-b { border-color: #262626; }
-#${uid} .ig-m { color: #737373; }
-#${uid}.st-ig-dark .ig-m { color: #a8a8a8; }
-#${uid} .ig-ring { background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888); padding: 2.5px; border-radius: 999px; display: inline-block; }
-#${uid} .ig-ring-off { background: #dbdbdb; padding: 1.5px; border-radius: 999px; display: inline-block; }
-#${uid}.st-ig-dark .ig-ring-off { background: #363636; }
-#${uid} .ig-btn { background: #efefef; color: #000; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
-#${uid}.st-ig-dark .ig-btn { background: #262626; color: #f5f5f5; }
-#${uid} .ig-btn-pri { background: #0095f6; color: #fff; border: none; border-radius: 8px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-#${uid} .ig-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; }
-#${uid} .ig-tile { position: relative; width: 100%; aspect-ratio: ${exportData.gridAspect === '4:5' ? '4/5' : '1/1'}; overflow: hidden; background: #222; cursor: pointer; border: none; padding: 0; }
-#${uid} .ig-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-</style>
-<div class="st-ig-inner"></div>
-<script>
-(function(){
-const IMG_DICT = ${JSON.stringify(imgDict, null, 2)};
-const DATA = ${JSON.stringify(exportData)};
-const root = document.getElementById("${uid}");
-const box = root.querySelector(".st-ig-inner");
-let tab = "grid", sub = "main", curPostId = null, idxMap = {}, story = null;
-const img = k => IMG_DICT[k] || k || "";
-const esc = s => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  <style>
+    #${uid} { max-width: 465px; margin: 8px auto; background: #ffffff; color: #000000; border: 1px solid #dbdbdb; border-radius: 16px; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; position: relative; line-height: 1.45; }
+    #${uid}.st-ig-dark { background: #000000; color: #f5f5f5; border-color: #262626; }
+    #${uid} * { box-sizing: border-box; }
+    #${uid} .ig-b { border-color: #efefef; }
+    #${uid}.st-ig-dark .ig-b { border-color: #262626; }
+    #${uid} .ig-m { color: #737373; }
+    #${uid}.st-ig-dark .ig-m { color: #a8a8a8; }
+    #${uid} .ig-ring { background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888); padding: 2.5px; border-radius: 999px; display: inline-block; }
+    #${uid} .ig-ring-off { background: #dbdbdb; padding: 1.5px; border-radius: 999px; display: inline-block; }
+    #${uid}.st-ig-dark .ig-ring-off { background: #363636; }
+    #${uid} .ig-btn { background: #efefef; color: #000; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    #${uid}.st-ig-dark .ig-btn { background: #262626; color: #f5f5f5; }
+    #${uid} .ig-btn-pri { background: #0095f6; color: #fff; border: none; border-radius: 8px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    #${uid} .ig-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; }
+    #${uid} .ig-tile { position: relative; width: 100%; aspect-ratio: ${exportData.gridAspect === '4:5' ? '4/5' : '1/1'}; overflow: hidden; background: #222; cursor: pointer; border: none; padding: 0; }
+    #${uid} .ig-tile img, #${uid} .ig-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  </style>
+  <div class="st-ig-inner"></div>
+  <script>
+    (function(){
+      const IMG_DICT = ${JSON.stringify(imgDict, null, 2)};
+      const DATA = ${JSON.stringify(exportData)};
+      const root = document.getElementById("${uid}");
+      const box = root.querySelector(".st-ig-inner");
+      let tab = "grid", sub = "main", curPostId = null, idxMap = {}, story = null, soundId = null, extAud = null;
+      const img = function(k){ return IMG_DICT[k] || k || ""; };
+      const isVid = function(u){ if(!u) return false; const s = String(u).toLowerCase(); return s.indexOf("data:video/") === 0 || s.indexOf("#video") !== -1 || /\\.(mp4|webm|mov|m4v|ogv)(\\?|#|$)/i.test(s); };
+      const esc = function(s){ return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); };
 
-function jumpSwipe(idx) {
-const t = Math.max(0, Number(idx) || 1);
-try { localStorage.setItem("st_ig_last_from_swipe", "0"); } catch(e){}
-try {
-const th = window.TavernHelper || (window.parent && window.parent.TavernHelper);
-if (th && typeof th.triggerSlash === "function") { th.triggerSlash("/swipe " + t); return; }
-if (typeof window.triggerSlash === "function") { window.triggerSlash("/swipe " + t); return; }
-if (window.parent && typeof window.parent.triggerSlash === "function") { window.parent.triggerSlash("/swipe " + t); return; }
-const st = (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) ||
-(window.parent && window.parent.SillyTavern && window.parent.SillyTavern.getContext && window.parent.SillyTavern.getContext());
-if (st && typeof st.executeSlashCommandsWithOptions === "function") { st.executeSlashCommandsWithOptions("/swipe " + t); return; }
-} catch(e){}
-}
+      function stopSound(){ if(extAud){ try{ extAud.pause(); extAud.currentTime = 0; }catch(e){} } root.querySelectorAll("video").forEach(function(v){ v.muted = true; }); soundId = null; syncSoundUi(); }
+      function syncSoundUi(){ root.querySelectorAll("[data-snd]").forEach(function(b){ b.textContent = (soundId === b.getAttribute("data-snd")) ? "🔊" : "🔇"; }); }
+      function toggleSound(id){
+        if (soundId === id) { stopSound(); return; }
+        stopSound();
+        const item = id === "__story__" ? (story && story.items[0]) : findItem(id);
+        if (!item) return;
+        const aUrl = img(item.audioUrl);
+        const v = root.querySelector('video[data-vo="' + id + '"]');
+        if (aUrl) {
+          if (v) { v.muted = true; if (v.paused) v.play().catch(function(){}); }
+          if (!extAud) extAud = new Audio();
+          extAud.src = aUrl; extAud.loop = true;
+          extAud.play().then(function(){ soundId = id; syncSoundUi(); }).catch(function(){});
+        } else if (v) {
+          v.muted = false; v.play().then(function(){ soundId = id; syncSoundUi(); }).catch(function(){});
+        }
+      }
 
-function renderCard(post, canJump, withBack) {
-const p = DATA.profile;
-const i = Math.min(idxMap[post.id] || 0, Math.max(0, post.images.length - 1));
-const ratio = post.aspect === "4:5" ? "4/5" : (post.aspect === "16:9" ? "16/9" : "1/1");
-return (withBack ? '<div style="padding:10px 14px;border-bottom:1px solid;display:flex;justify-content:space-between;align-items:center" class="ig-b"><button class="ig-btn" data-act="back">← 返回</button><span style="font-size:13px;font-weight:600">' + esc(p.username) + '</span><span></span></div>' : '') +
-'<div style="border-bottom:1px solid;padding-bottom:12px" class="ig-b">' +
-'<div style="padding:10px 14px;display:flex;align-items:center;gap:10px"><img src="' + esc(img(p.avatar)) + '" style="width:32px;height:32px;border-radius:99px;object-fit:cover"/><div><div style="font-size:13px;font-weight:600">' + esc(p.username) + '</div>' + (post.location ? '<div class="ig-m" style="font-size:11px">' + esc(post.location) + '</div>' : '') + '</div></div>' +
-'<div style="position:relative;aspect-ratio:' + ratio + ';background:#111"><img src="' + esc(img(post.images[i])) + '" style="width:100%;height:100%;object-fit:cover;display:block"/>' +
-(post.images.length > 1 ? '<button data-prev="' + post.id + '" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:#0008;color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer">‹</button><button data-next="' + post.id + '" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:#0008;color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer">›</button><span style="position:absolute;top:10px;right:10px;background:#0009;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px">' + (i+1) + '/' + post.images.length + '</span>' : '') +
-'</div>' +
-'<div style="padding:10px 14px 4px;display:flex;justify-content:space-between;align-items:center">' +
-'<button data-like="' + post.id + '" style="background:none;border:none;color:' + (post.liked?'#ff3040':'inherit') + ';font-size:19px;cursor:pointer;padding:0">' + (post.liked?'♥':'♡') + '</button>' +
-(canJump ? '<button class="ig-btn-pri" data-jump="' + (Number(post.swipeIndex)||1) + '">' + esc(post.buttonText || "切入此开场") + ' ›</button>' : '') +
-'</div>' +
-'<div style="padding:2px 14px;font-size:13px"><div style="font-weight:600;margin-bottom:4px">' + post.likes + ' 次赞</div><div style="white-space:pre-line"><strong>' + esc(p.username) + '</strong> ' + esc(post.caption) + '</div><div class="ig-m" style="font-size:11px;margin-top:6px">' + esc(post.date) + '</div></div></div>';
-}
+      function jumpSwipe(idx) {
+        stopSound();
+        const t = Math.max(0, Number(idx) || 1);
+        try { localStorage.setItem("st_ig_last_from_swipe", "0"); } catch(e){}
+        try {
+          const th = window.TavernHelper || (window.parent && window.parent.TavernHelper);
+          if (th && typeof th.triggerSlash === "function") { th.triggerSlash("/swipe " + t); return; }
+          if (typeof window.triggerSlash === "function") { window.triggerSlash("/swipe " + t); return; }
+          if (window.parent && typeof window.parent.triggerSlash === "function") { window.parent.triggerSlash("/swipe " + t); return; }
+          const st = (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) ||
+                     (window.parent && window.parent.SillyTavern && window.parent.SillyTavern.getContext && window.parent.SillyTavern.getContext());
+          if (st && typeof st.executeSlashCommandsWithOptions === "function") { st.executeSlashCommandsWithOptions("/swipe " + t); return; }
+        } catch(e){}
+      }
 
-function render() {
-const p = DATA.profile;
-const mainPosts = DATA.posts.filter(x => x.tab !== "tagged").sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0));
-const taggedPosts = DATA.posts.filter(x => x.tab === "tagged");
+      function renderCard(post, canJump, withBack) {
+        const p = DATA.profile;
+        const i = Math.min(idxMap[post.id] || 0, Math.max(0, post.images.length - 1));
+        const cur = img(post.images[i]);
+        const aUrl = img(post.audioUrl);
+        const hasSnd = isVid(cur) || Boolean(aUrl);
+        const ratio = post.aspect === "4:5" ? "4/5" : (post.aspect === "16:9" ? "16/9" : "1/1");
+        return (withBack ? '<div style="padding:10px 14px;border-bottom:1px solid;display:flex;justify-content:space-between;align-items:center" class="ig-b"><button class="ig-btn" data-act="back">← 返回</button><span style="font-size:13px;font-weight:600">' + esc(p.username) + '</span><span></span></div>' : '') +
+          '<div style="border-bottom:1px solid;padding-bottom:12px" class="ig-b">' +
+          '<div style="padding:10px 14px;display:flex;align-items:center;gap:10px"><img src="' + esc(img(p.avatar)) + '" style="width:32px;height:32px;border-radius:99px;object-fit:cover"/><div><div style="font-size:13px;font-weight:600">' + esc(p.username) + '</div>' + (post.location ? '<div class="ig-m" style="font-size:11px">' + esc(post.location) + '</div>' : '') + '</div></div>' +
+          '<div style="position:relative;aspect-ratio:' + ratio + ';background:#111">' +
+          (isVid(cur) ? '<video src="' + esc(cur) + '" data-vo="' + post.id + '" data-vplay="' + post.id + '" autoplay loop muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;cursor:pointer"></video>' : '<img src="' + esc(cur) + '" style="width:100%;height:100%;object-fit:cover;display:block"/>') +
+          (post.images.length > 1 ? '<button data-prev="' + post.id + '" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:#0008;color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer">‹</button><button data-next="' + post.id + '" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:#0008;color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer">›</button><span style="position:absolute;top:10px;right:10px;background:#0009;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px">' + (i+1) + '/' + post.images.length + '</span>' : '') +
+          (post.audioTitle && hasSnd ? '<div data-snd-trig="' + post.id + '" style="position:absolute;bottom:10px;left:10px;max-width:68%;background:#0009;color:#fff;font-size:11px;padding:3px 9px;border-radius:99px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer">♪ ' + esc(post.audioTitle) + '</div>' : '') +
+          (hasSnd ? '<button data-snd="' + post.id + '" style="position:absolute;bottom:10px;right:10px;width:28px;height:28px;border-radius:99px;background:#000a;color:#fff;border:none;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center">' + (soundId === post.id ? "🔊" : "🔇") + '</button>' : '') +
+          '</div>' +
+          '<div style="padding:10px 14px 4px;display:flex;justify-content:space-between;align-items:center">' +
+            '<button data-like="' + post.id + '" style="background:none;border:none;color:' + (post.liked?'#ff3040':'inherit') + ';font-size:19px;cursor:pointer;padding:0">' + (post.liked?'♥':'♡') + '</button>' +
+            (canJump ? '<button class="ig-btn-pri" data-jump="' + (Number(post.swipeIndex)||1) + '">' + esc(post.buttonText || "切入此开场") + ' ›</button>' : '') +
+          '</div>' +
+          '<div style="padding:2px 14px;font-size:13px"><div style="font-weight:600;margin-bottom:4px">' + post.likes + ' 次赞</div><div style="white-space:pre-line"><strong>' + esc(p.username) + '</strong> ' + esc(post.caption) + '</div><div class="ig-m" style="font-size:11px;margin-top:6px">' + esc(post.date) + '</div></div></div>';
+      }
 
-if (sub === "dm") {
-box.innerHTML = '<div style="padding:10px 14px;border-bottom:1px solid" class="ig-b"><button class="ig-btn" data-act="back">← 返回主页</button> <strong style="margin-left:8px;font-size:13px">' + esc(p.displayName) + '</strong></div>' +
-'<div style="padding:16px 14px;font-size:13px">' +
-(DATA.dm.withdrawnNotice ? '<div class="ig-m" style="text-align:center;font-size:11px;margin-bottom:10px">' + esc(DATA.dm.withdrawnNotice) + '</div>' : '') +
-DATA.dm.messages.map(m => '<div style="margin-bottom:12px">' + (m.time ? '<div class="ig-m" style="text-align:center;font-size:10.5px;margin-bottom:4px">' + esc(m.time) + '</div>' : '') +
-(m.image ? '<img src="' + esc(img(m.image)) + '" style="max-width:180px;border-radius:14px;display:block;margin-bottom:6px"/>' : '') +
-(m.text ? '<div class="ig-btn" style="display:inline-block;font-weight:400;text-align:left;max-width:85%">' + esc(m.text) + '</div>' : '') + '</div>').join("") +
-(DATA.dm.unsentDraft ? '<div class="ig-m" style="margin-top:14px;padding-top:10px;border-top:1px dashed #8884;font-size:12px;font-style:italic">未发送草稿：“' + esc(DATA.dm.unsentDraft) + '”</div>' : '') +
-'</div>';
-} else if (sub === "detail") {
-const post = DATA.posts.find(x => x.id === curPostId) || mainPosts[0];
-box.innerHTML = renderCard(post, false, true);
-} else {
-const list = tab === "tagged" ? taggedPosts : mainPosts;
-box.innerHTML =
-'<div style="padding:10px 16px;border-bottom:1px solid;display:flex;justify-content:space-between;align-items:center" class="ig-b"><strong style="font-size:15px">' + esc(p.username) + '</strong><button class="ig-btn" data-act="dm" style="padding:4px 10px;font-size:12px">私信</button></div>' +
-'<div style="padding:14px 16px 10px"><div style="display:flex;align-items:center;gap:20px">' +
-'<div class="' + (p.hasActiveStory ? 'ig-ring' : 'ig-ring-off') + '" data-act="story" style="cursor:pointer"><img src="' + esc(img(p.avatar)) + '" style="width:76px;height:76px;border-radius:999px;object-fit:cover;display:block;border:2px solid ' + (DATA.darkTheme?'#000':'#fff') + '"/></div>' +
-'<div style="flex:1"><div style="font-weight:600;font-size:14px;margin-bottom:8px">' + esc(p.displayName) + '</div><div style="display:grid;grid-template-columns:repeat(3,1fr);font-size:12px"><div><strong style="font-size:15px;display:block">' + mainPosts.length + '</strong><span class="ig-m">帖子</span></div><div><strong style="font-size:15px;display:block">' + esc(p.followers) + '</strong><span class="ig-m">粉丝</span></div><div><strong style="font-size:15px;display:block">' + esc(p.following) + '</strong><span class="ig-m">关注</span></div></div></div>' +
-'</div>' +
-'<div style="margin-top:10px;font-size:13px;white-space:pre-line">' + esc(p.bio) + '</div>' +
-(p.linkText ? '<div style="margin-top:4px;font-size:12.5px;color:#00376b;font-weight:500">' + esc(p.linkText) + '</div>' : '') +
-'<div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="' + (p.isFollowing?'ig-btn':'ig-btn-pri') + '" data-act="follow">' + (p.isFollowing?'已关注':'关注') + '</button><button class="ig-btn" data-act="dm">发消息</button></div></div>' +
-(DATA.highlights.length ? '<div style="padding:6px 16px 10px;display:flex;gap:14px;overflow-x:auto">' + DATA.highlights.map((h,hi) => '<div data-hl="' + hi + '" style="text-align:center;cursor:pointer;flex-shrink:0;width:58px"><div class="ig-ring-off"><img src="' + esc(img(h.cover)) + '" style="width:52px;height:52px;border-radius:99px;object-fit:cover;display:block"/></div><div style="font-size:11px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(h.title) + '</div></div>').join("") + '</div>' : '') +
-'<div style="display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid;border-bottom:1px solid" class="ig-b">' +
-'<button data-tab="grid" style="padding:10px;background:none;border:none;border-bottom:1.5px solid ' + (tab==='grid'?'currentColor':'transparent') + ';color:inherit;cursor:pointer;display:flex;justify-content:center" aria-label="九宫格"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></button>' +
-'<button data-tab="feed" style="padding:10px;background:none;border:none;border-bottom:1.5px solid ' + (tab==='feed'?'currentColor':'transparent') + ';color:inherit;cursor:pointer;display:flex;justify-content:center" aria-label="动态跳转"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/></svg></button>' +
-'<button data-tab="tagged" style="padding:10px;background:none;border:none;border-bottom:1.5px solid ' + (tab==='tagged'?'currentColor':'transparent') + ';color:inherit;cursor:pointer;display:flex;justify-content:center" aria-label="被标记"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 19c1.2-2.3 3-3.5 5-3.5s3.8 1.2 5 3.5"/></svg></button>' +
-'</div>' +
-(tab === "feed"
-? '<div>' + (DATA.openingFeeds || []).map(op => renderCard(op, true, false)).join("") + '</div>'
-: '<div class="ig-grid">' + list.map(po => '<button class="ig-tile" data-post="' + po.id + '"><img src="' + esc(img(po.images[0])) + '"/></button>').join("") + '</div>');
-}
+      function render() {
+        const p = DATA.profile;
+        const mainPosts = DATA.posts.filter(function(x){ return x.tab !== "tagged"; }).sort(function(a,b){ return (b.pinned?1:0)-(a.pinned?1:0); });
+        const taggedPosts = DATA.posts.filter(function(x){ return x.tab === "tagged"; });
 
-if (story) {
-const it = story.items[0];
-box.innerHTML += '<div data-act="closeStory" style="position:absolute;inset:0;background:#000e;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px;cursor:pointer"><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600"><span>' + esc(story.title) + '</span><span>✕</span></div><img src="' + esc(img(it.img)) + '" style="width:100%;max-height:75%;object-fit:contain;border-radius:8px"/><div style="font-size:12px">' + esc(it.caption || '') + '</div></div>';
-}
-}
+        if (sub === "dm") {
+          box.innerHTML = '<div style="padding:10px 14px;border-bottom:1px solid" class="ig-b"><button class="ig-btn" data-act="back">← 返回主页</button> <strong style="margin-left:8px;font-size:13px">' + esc(p.displayName) + '</strong></div>' +
+            '<div style="padding:16px 14px;font-size:13px">' +
+            (DATA.dm.withdrawnNotice ? '<div class="ig-m" style="text-align:center;font-size:11px;margin-bottom:10px">' + esc(DATA.dm.withdrawnNotice) + '</div>' : '') +
+            DATA.dm.messages.map(function(m){ return '<div style="margin-bottom:12px">' + (m.time ? '<div class="ig-m" style="text-align:center;font-size:10.5px;margin-bottom:4px">' + esc(m.time) + '</div>' : '') +
+              (m.image ? '<img src="' + esc(img(m.image)) + '" style="max-width:180px;border-radius:14px;display:block;margin-bottom:6px"/>' : '') +
+              (m.text ? '<div class="ig-btn" style="display:inline-block;font-weight:400;text-align:left;max-width:85%">' + esc(m.text) + '</div>' : '') + '</div>'; }).join("") +
+            (DATA.dm.unsentDraft ? '<div class="ig-m" style="margin-top:14px;padding-top:10px;border-top:1px dashed #8884;font-size:12px;font-style:italic">未发送草稿：“' + esc(DATA.dm.unsentDraft) + '”</div>' : '') +
+            '</div>';
+        } else if (sub === "detail") {
+          const post = DATA.posts.find(function(x){ return x.id === curPostId; }) || mainPosts[0];
+          box.innerHTML = renderCard(post, false, true);
+        } else {
+          const list = tab === "tagged" ? taggedPosts : mainPosts;
+          box.innerHTML =
+            '<div style="padding:10px 16px;border-bottom:1px solid;display:flex;justify-content:space-between;align-items:center" class="ig-b"><strong style="font-size:15px">' + esc(p.username) + '</strong><button class="ig-btn" data-act="dm" style="padding:4px 10px;font-size:12px">私信</button></div>' +
+            '<div style="padding:14px 16px 10px"><div style="display:flex;align-items:center;gap:20px">' +
+              '<div class="' + (p.hasActiveStory ? 'ig-ring' : 'ig-ring-off') + '" data-act="story" style="cursor:pointer"><img src="' + esc(img(p.avatar)) + '" style="width:76px;height:76px;border-radius:999px;object-fit:cover;display:block;border:2px solid ' + (DATA.darkTheme?'#000':'#fff') + '"/></div>' +
+              '<div style="flex:1"><div style="font-weight:600;font-size:14px;margin-bottom:8px">' + esc(p.displayName) + '</div><div style="display:grid;grid-template-columns:repeat(3,1fr);font-size:12px"><div><strong style="font-size:15px;display:block">' + mainPosts.length + '</strong><span class="ig-m">帖子</span></div><div><strong style="font-size:15px;display:block">' + esc(p.followers) + '</strong><span class="ig-m">粉丝</span></div><div><strong style="font-size:15px;display:block">' + esc(p.following) + '</strong><span class="ig-m">关注</span></div></div></div>' +
+            '</div>' +
+            '<div style="margin-top:10px;font-size:13px;white-space:pre-line">' + esc(p.bio) + '</div>' +
+            (p.linkText ? '<div style="margin-top:4px;font-size:12.5px;color:#00376b;font-weight:500">' + esc(p.linkText) + '</div>' : '') +
+            '<div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="' + (p.isFollowing?'ig-btn':'ig-btn-pri') + '" data-act="follow">' + (p.isFollowing?'已关注':'关注') + '</button><button class="ig-btn" data-act="dm">发消息</button></div></div>' +
+            (DATA.highlights.length ? '<div style="padding:6px 16px 10px;display:flex;gap:14px;overflow-x:auto">' + DATA.highlights.map(function(h,hi){ const hc = img(h.cover); return '<div data-hl="' + hi + '" style="text-align:center;cursor:pointer;flex-shrink:0;width:58px"><div class="ig-ring-off">' + (isVid(hc) ? '<video src="' + esc(hc) + '" muted playsinline preload="metadata" style="width:52px;height:52px;border-radius:99px;object-fit:cover;display:block"></video>' : '<img src="' + esc(hc) + '" style="width:52px;height:52px;border-radius:99px;object-fit:cover;display:block"/>') + '</div><div style="font-size:11px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(h.title) + '</div></div>'; }).join("") + '</div>' : '') +
+            '<div style="display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid;border-bottom:1px solid" class="ig-b">' +
+              '<button data-tab="grid" style="padding:10px;background:none;border:none;border-bottom:1.5px solid ' + (tab==='grid'?'currentColor':'transparent') + ';color:inherit;cursor:pointer;display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></button>' +
+              '<button data-tab="feed" style="padding:10px;background:none;border:none;border-bottom:1.5px solid ' + (tab==='feed'?'currentColor':'transparent') + ';color:inherit;cursor:pointer;display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/></svg></button>' +
+              '<button data-tab="tagged" style="padding:10px;background:none;border:none;border-bottom:1.5px solid ' + (tab==='tagged'?'currentColor':'transparent') + ';color:inherit;cursor:pointer;display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 19c1.2-2.3 3-3.5 5-3.5s3.8 1.2 5 3.5"/></svg></button>' +
+            '</div>' +
+            (tab === "feed"
+              ? '<div>' + (DATA.openingFeeds || []).map(function(op){ return renderCard(op, true, false); }).join("") + '</div>'
+              : '<div class="ig-grid">' + list.map(function(po){ const c0 = img(po.images[0]); return '<button class="ig-tile" data-post="' + po.id + '">' + (isVid(c0) ? '<video src="' + esc(c0) + '" muted playsinline preload="metadata"></video><span style="position:absolute;top:5px;right:6px;color:#fff;font-size:11px">▶</span>' : '<img src="' + esc(c0) + '"/>') + '</button>'; }).join("") + '</div>');
+        }
 
-function findItem(id) {
-return (DATA.openingFeeds || []).find(x => x.id === id) || DATA.posts.find(x => x.id === id);
-}
+        if (story) {
+          const it = story.items[0];
+          const sMedia = img(it.img);
+          const sAud = img(it.audioUrl);
+          const stSnd = isVid(sMedia) || Boolean(sAud);
+          box.innerHTML += '<div style="position:absolute;inset:0;background:#000e;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600"><span>' + esc(story.title) + '</span><div style="display:flex;gap:10px;align-items:center">' + (stSnd ? '<button data-snd="__story__" style="background:#fff2;color:#fff;border:none;border-radius:99px;width:26px;height:26px;cursor:pointer">' + (soundId === "__story__" ? "🔊" : "🔇") + '</button>' : '') + '<span data-act="closeStory" style="cursor:pointer;font-size:16px">✕</span></div></div>' + (isVid(sMedia) ? '<video src="' + esc(sMedia) + '" data-vo="__story__" autoplay loop muted playsinline preload="metadata" style="width:100%;max-height:75%;object-fit:contain;border-radius:8px"></video>' : '<img data-act="closeStory" src="' + esc(sMedia) + '" style="width:100%;max-height:75%;object-fit:contain;border-radius:8px;cursor:pointer"/>') + '<div style="font-size:12px">' + esc(it.caption || '') + '</div></div>';
+        }
+      }
 
-box.addEventListener("click", function(e) {
-const t = e.target.closest("[data-act],[data-post],[data-tab],[data-hl],[data-prev],[data-next],[data-like],[data-jump]");
-if (!t) return;
-if (t.dataset.act === "back") { sub = "main"; render(); }
-else if (t.dataset.act === "dm") { sub = "dm"; render(); }
-else if (t.dataset.act === "follow") { DATA.profile.isFollowing = !DATA.profile.isFollowing; render(); }
-else if (t.dataset.act === "story" && DATA.profile.avatarStories.length) { story = { title: DATA.profile.username, items: DATA.profile.avatarStories }; render(); }
-else if (t.dataset.act === "closeStory") { story = null; render(); }
-else if (t.dataset.prev || t.dataset.next) {
-const id = t.dataset.prev || t.dataset.next;
-const item = findItem(id);
-if (!item) return;
-const d = t.dataset.next ? 1 : -1;
-idxMap[id] = ((idxMap[id] || 0) + d + item.images.length) % item.images.length;
-render();
-}
-else if (t.dataset.like) {
-const item = findItem(t.dataset.like);
-if (!item) return;
-item.liked = !item.liked;
-item.likes += item.liked ? 1 : -1;
-render();
-}
-else if (t.dataset.jump) { jumpSwipe(t.dataset.jump); }
-else if (t.dataset.post) { curPostId = t.dataset.post; sub = "detail"; render(); }
-else if (t.dataset.tab) { tab = t.dataset.tab; sub = "main"; render(); }
-else if (t.dataset.hl !== undefined) { const h = DATA.highlights[Number(t.dataset.hl)]; if (h && h.items.length) { story = { title: h.title, items: h.items }; render(); } }
-});
+      function findItem(id) {
+        return (DATA.openingFeeds || []).find(function(x){ return x.id === id; }) || DATA.posts.find(function(x){ return x.id === id; });
+      }
 
-render();
-})();
-<\/script>
+      box.addEventListener("click", function(e) {
+        const t = e.target.closest("[data-act],[data-post],[data-tab],[data-hl],[data-prev],[data-next],[data-like],[data-jump],[data-snd],[data-snd-trig],[data-vplay]");
+        if (!t) return;
+        if (t.dataset.snd || t.dataset.sndTrig) { toggleSound(t.dataset.snd || t.dataset.sndTrig); return; }
+        if (t.dataset.vplay) { if (t.paused) { t.play().catch(function(){}); if (soundId === t.dataset.vplay && extAud) extAud.play().catch(function(){}); } else { t.pause(); if (soundId === t.dataset.vplay && extAud) extAud.pause(); } return; }
+        if (t.dataset.act === "back") { stopSound(); sub = "main"; render(); }
+        else if (t.dataset.act === "dm") { stopSound(); sub = "dm"; render(); }
+        else if (t.dataset.act === "follow") { DATA.profile.isFollowing = !DATA.profile.isFollowing; render(); }
+        else if (t.dataset.act === "story" && DATA.profile.avatarStories.length) { stopSound(); story = { title: DATA.profile.username, items: DATA.profile.avatarStories }; render(); }
+        else if (t.dataset.act === "closeStory") { stopSound(); story = null; render(); }
+        else if (t.dataset.prev || t.dataset.next) {
+          const id = t.dataset.prev || t.dataset.next;
+          const item = findItem(id);
+          if (!item) return;
+          if (soundId === id && !img(item.audioUrl)) stopSound();
+          const d = t.dataset.next ? 1 : -1;
+          idxMap[id] = ((idxMap[id] || 0) + d + item.images.length) % item.images.length;
+          render();
+        }
+        else if (t.dataset.like) {
+          const item = findItem(t.dataset.like);
+          if (!item) return;
+          item.liked = !item.liked;
+          item.likes += item.liked ? 1 : -1;
+          render();
+        }
+        else if (t.dataset.jump) { jumpSwipe(t.dataset.jump); }
+        else if (t.dataset.post) { stopSound(); curPostId = t.dataset.post; sub = "detail"; render(); }
+        else if (t.dataset.tab) { stopSound(); tab = t.dataset.tab; sub = "main"; render(); }
+        else if (t.dataset.hl !== undefined) { stopSound(); const h = DATA.highlights[Number(t.dataset.hl)]; if (h && h.items.length) { story = { title: h.title, items: h.items }; render(); } }
+      });
+
+      render();
+    })();
+  <\/script>
 </div>`;
 }
 
+let currentExportTab = "regex_vars";
+
+function escapeRegexLiteral(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function sanitizeFieldLineValue(val) {
+  return String(val === undefined || val === null ? "" : val).replace(/\r\n/g, "\n").replace(/<\/ig_profile>/gi, "");
+}
+
+function normalizeExportImageValue(src, keyHint, replaceBase64) {
+  if (!src || src === "demo:rain") return "";
+  if (replaceBase64 && src.startsWith("data:image/jpeg")) {
+    return "https://在此替换为你的图床直链_" + keyHint + ".jpg";
+  }
+  if (replaceBase64 && src.startsWith("data:video/")) {
+    return "https://在此替换为你的视频直链_" + keyHint + ".mp4";
+  }
+  return src;
+}
+
+function buildVarCaptureRegexBundle(replaceBase64, wrapFence) {
+  const entries = [];
+  function addVar(key, label, rawVal) {
+    const idx = entries.length + 1;
+    entries.push({
+      index: idx,
+      key: key,
+      label: label,
+      value: sanitizeFieldLineValue(rawVal)
+    });
+    return idx;
+  }
+
+  const p = state.profile;
+  const vUser = addVar("账号", "IG 账号", p.username);
+  const vName = addVar("昵称", "显示昵称", p.displayName);
+  const vFollowers = addVar("粉丝", "粉丝数", p.followers);
+  const vFollowing = addVar("关注", "关注数", p.following);
+  const vBio = addVar("简介", "个人简介", p.bio);
+  const vLink = addVar("外链", "外部链接", p.linkText || "");
+  const vAvatar = addVar("头像", "头像图片链接", normalizeExportImageValue(p.avatar, "avatar", replaceBase64));
+
+  const storyTemplates = (p.avatarStories || []).map(function(st, si) {
+    return {
+      imgVar: addVar("头像快拍" + (si + 1) + "_媒体", "头像快拍#" + (si + 1) + "图片或视频", normalizeExportImageValue(st.img, "avatar_story_" + (si + 1), replaceBase64)),
+      timeVar: addVar("头像快拍" + (si + 1) + "_时间", "头像快拍#" + (si + 1) + "时间", st.time || ""),
+      capVar: addVar("头像快拍" + (si + 1) + "_文字", "头像快拍#" + (si + 1) + "文字", st.caption || "")
+    };
+  });
+
+  const hlTemplates = (state.highlights || []).map(function(hl, hi) {
+    const n = hi + 1;
+    return {
+      id: hl.id,
+      titleVar: addVar("精选" + n + "_标题", "精选#" + n + "标题", hl.title || ""),
+      coverVar: addVar("精选" + n + "_媒体", "精选#" + n + "图片或视频", normalizeExportImageValue(hl.cover, "hl_" + n, replaceBase64)),
+      audioVar: addVar("精选" + n + "_声音直链", "精选#" + n + "声音直链", normalizeExportImageValue(hl.audioUrl || (hl.items && hl.items[0] && hl.items[0].audioUrl) || "", "hl_audio_" + n, replaceBase64)),
+      capVar: addVar("精选" + n + "_签注", "精选#" + n + "文字签注", (hl.items && hl.items[0] && hl.items[0].caption) || "")
+    };
+  });
+
+  const openTemplates = (state.openingFeeds || []).map(function(op, oi) {
+    const n = oi + 1;
+    const swVar = addVar("开场动态" + n + "_跳转序号", "开场动态#" + n + "目标Swipe序号", String(Number(op.swipeIndex) || 1));
+    const btnVar = addVar("开场动态" + n + "_按钮", "开场动态#" + n + "按钮文案", op.buttonText || "切入此开场");
+    const locVar = addVar("开场动态" + n + "_地点", "开场动态#" + n + "地点", op.location || "");
+    const dtVar = addVar("开场动态" + n + "_时间", "开场动态#" + n + "时间", op.date || "");
+    const lkVar = addVar("开场动态" + n + "_点赞", "开场动态#" + n + "点赞数", String(Number(op.likes) || 0));
+    const imgVars = (op.images || []).map(function(im, ii) {
+      return addVar("开场动态" + n + "_媒体" + (ii + 1), "开场动态#" + n + "图片或视频" + (ii + 1), normalizeExportImageValue(im, "open_" + n + "_" + (ii + 1), replaceBase64));
+    });
+    const audioVar = addVar("开场动态" + n + "_声音直链", "开场动态#" + n + "声音直链(可留空)", normalizeExportImageValue(op.audioUrl || "", "open_audio_" + n, replaceBase64));
+    const audioTitleVar = addVar("开场动态" + n + "_原声名", "开场动态#" + n + "原声名(可留空)", op.audioTitle || "");
+    const capVar = addVar("开场动态" + n + "_配文", "开场动态#" + n + "配文", op.caption || "");
+    return {
+      id: op.id,
+      aspect: op.aspect || "1:1",
+      liked: Boolean(op.liked),
+      swipeVar: swVar,
+      btnVar: btnVar,
+      locVar: locVar,
+      dateVar: dtVar,
+      likesVar: lkVar,
+      imgVars: imgVars,
+      audioVar: audioVar,
+      audioTitleVar: audioTitleVar,
+      capVar: capVar
+    };
+  });
+
+  const postTemplates = (state.posts || []).map(function(po, pi) {
+    const n = pi + 1;
+    const tagPrefix = (po.tab === "tagged" ? "标记帖" : "九宫格") + n;
+    const locVar = addVar(tagPrefix + "_地点", tagPrefix + "地点", po.location || "");
+    const dtVar = addVar(tagPrefix + "_时间", tagPrefix + "时间", po.date || "");
+    const lkVar = addVar(tagPrefix + "_点赞", tagPrefix + "点赞数", String(Number(po.likes) || 0));
+    const imgVars = (po.images || []).map(function(im, ii) {
+      return addVar(tagPrefix + "_媒体" + (ii + 1), tagPrefix + "图片或视频" + (ii + 1), normalizeExportImageValue(im, "post_" + n + "_" + (ii + 1), replaceBase64));
+    });
+    const audioVar = addVar(tagPrefix + "_声音直链", tagPrefix + "声音直链(可留空)", normalizeExportImageValue(po.audioUrl || "", "post_audio_" + n, replaceBase64));
+    const audioTitleVar = addVar(tagPrefix + "_原声名", tagPrefix + "原声名(可留空)", po.audioTitle || "");
+    const capVar = addVar(tagPrefix + "_配文", tagPrefix + "配文", po.caption || "");
+    return {
+      id: po.id,
+      tab: po.tab || "grid",
+      pinned: Boolean(po.pinned),
+      aspect: po.aspect || "1:1",
+      liked: Boolean(po.liked),
+      locVar: locVar,
+      dateVar: dtVar,
+      likesVar: lkVar,
+      imgVars: imgVars,
+      audioVar: audioVar,
+      audioTitleVar: audioTitleVar,
+      capVar: capVar
+    };
+  });
+
+  const vDmWithdraw = addVar("私信_撤回提示", "私信撤回提示", state.dm.withdrawnNotice || "");
+  const dmMsgTemplates = (state.dm.messages || []).map(function(m, mi) {
+    const n = mi + 1;
+    return {
+      timeVar: addVar("私信" + n + "_时间", "私信#" + n + "时间", m.time || ""),
+      textVar: addVar("私信" + n + "_内容", "私信#" + n + "文字", m.text || ""),
+      imgVar: addVar("私信" + n + "_图片", "私信#" + n + "附图", normalizeExportImageValue(m.image || "", "dm_" + n, replaceBase64))
+    };
+  });
+  const vDmDraft = addVar("私信_未发草稿", "私信未发送草稿", state.dm.unsentDraft || "");
+
+  const firstMesLines = ["<ig_profile>"];
+  const regexParts = [];
+  entries.forEach(function(ent) {
+    firstMesLines.push("[" + ent.key + "] " + ent.value + " [/" + ent.key + "]");
+    const kEsc = escapeRegexLiteral(ent.key);
+    regexParts.push("\\[" + kEsc + "\\]\\s*([\\s\\S]*?)\\s*\\[\\/" + kEsc + "\\]");
+  });
+  firstMesLines.push("</ig_profile>");
+
+  const firstMesText = firstMesLines.join("\n");
+  const findRegex = "/(?:```[a-zA-Z]*\\s*)?<ig_profile>\\s*" + regexParts.join("\\s*") + "\\s*<\\/ig_profile>(?:\\s*```)?/g";
+
+  const hiddenSlotsHtml = entries.map(function(ent) {
+    return '<s data-v="' + ent.index + '">$' + ent.index + '</s>';
+  }).join("");
+
+  const schemaMeta = {
+    darkTheme: Boolean(state.darkTheme),
+    gridAspect: state.gridAspect || "1:1",
+    verified: Boolean(p.verified),
+    isPrivate: Boolean(p.isPrivate),
+    isFollowing: Boolean(p.isFollowing),
+    hasActiveStory: Boolean(p.hasActiveStory),
+    vUser: vUser, vName: vName, vFollowers: vFollowers, vFollowing: vFollowing,
+    vBio: vBio, vLink: vLink, vAvatar: vAvatar,
+    stories: storyTemplates, highlights: hlTemplates, openings: openTemplates, posts: postTemplates,
+    vDmWithdraw: vDmWithdraw, dmMsgs: dmMsgTemplates, vDmDraft: vDmDraft
+  };
+
+  const uid = "st_ig_rx_" + Math.floor(1000 + Math.random() * 9000);
+  const runtimeJs = [
+    '(function(){',
+    'const root = document.getElementById("' + uid + '");',
+    'const box = root.querySelector(".st-ig-inner");',
+    'const V = {};',
+    'root.querySelectorAll(".st-ig-vars s[data-v]").forEach(function(el){ V[el.getAttribute("data-v")] = el.textContent.trim(); });',
+    'const g = function(k){ return V[String(k)] || ""; };',
+    'const isVid = function(u){ if(!u) return false; const s = String(u).toLowerCase(); return s.indexOf("data:video/") === 0 || s.indexOf("#video") !== -1 || /\\.(mp4|webm|mov|m4v|ogv)(\\?|#|$)/i.test(s); };',
+    'const M = ' + JSON.stringify(schemaMeta).replace(/\$/g, "$$$$") + ';',
+    'const DATA = {',
+    '  darkTheme: M.darkTheme,',
+    '  profile: {',
+    '    username: g(M.vUser), displayName: g(M.vName), followers: g(M.vFollowers), following: g(M.vFollowing),',
+    '    bio: g(M.vBio), linkText: g(M.vLink), avatar: g(M.vAvatar), isFollowing: M.isFollowing, hasActiveStory: M.hasActiveStory,',
+    '    avatarStories: M.stories.map(function(x){ return { img: g(x.imgVar), time: g(x.timeVar), caption: g(x.capVar) }; }).filter(function(x){ return x.img; })',
+    '  },',
+    '  highlights: M.highlights.map(function(h){ return { id: h.id, title: g(h.titleVar), cover: g(h.coverVar), audioUrl: g(h.audioVar), items: [{ img: g(h.coverVar), audioUrl: g(h.audioVar), caption: g(h.capVar) }] }; }).filter(function(h){ return h.cover; }),',
+    '  openingFeeds: M.openings.map(function(o){ return { id: o.id, aspect: o.aspect, liked: o.liked, swipeIndex: Number(g(o.swipeVar)) || 1, buttonText: g(o.btnVar) || "切入此开场", location: g(o.locVar), date: g(o.dateVar), likes: Number(g(o.likesVar)) || 0, images: o.imgVars.map(g).filter(Boolean), audioUrl: g(o.audioVar), audioTitle: g(o.audioTitleVar), caption: g(o.capVar) }; }),',
+    '  posts: M.posts.map(function(po){ return { id: po.id, tab: po.tab, pinned: po.pinned, aspect: po.aspect, liked: po.liked, location: g(po.locVar), date: g(po.dateVar), likes: Number(g(po.likesVar)) || 0, images: po.imgVars.map(g).filter(Boolean), audioUrl: g(po.audioVar), audioTitle: g(po.audioTitleVar), caption: g(po.capVar) }; }),',
+    '  dm: { withdrawnNotice: g(M.vDmWithdraw), messages: M.dmMsgs.map(function(m){ return { time: g(m.timeVar), text: g(m.textVar), image: g(m.imgVar) }; }).filter(function(m){ return m.text || m.image; }), unsentDraft: g(M.vDmDraft) }',
+    '};',
+    'let tab = "grid", sub = "main", curPostId = null, idxMap = {}, story = null, soundId = null, extAud = null;',
+    'const esc = function(s){ return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); };',
+    'function stopSound(){ if(extAud){ try{ extAud.pause(); extAud.currentTime = 0; }catch(e){} } root.querySelectorAll("video").forEach(function(v){ v.muted = true; }); soundId = null; syncSoundUi(); }',
+    'function syncSoundUi(){ root.querySelectorAll("[data-snd]").forEach(function(b){ b.textContent = (soundId === b.getAttribute("data-snd")) ? "🔊" : "🔇"; }); }',
+    'function toggleSound(id){',
+    '  if (soundId === id) { stopSound(); return; }',
+    '  stopSound();',
+    '  const item = id === "__story__" ? (story && story.items[0]) : findItem(id);',
+    '  if (!item) return;',
+    '  const v = root.querySelector(\'video[data-vo="\' + id + \'"]\');',
+    '  if (item.audioUrl) {',
+    '    if (v) { v.muted = true; if (v.paused) v.play().catch(function(){}); }',
+    '    if (!extAud) extAud = new Audio();',
+    '    extAud.src = item.audioUrl; extAud.loop = true;',
+    '    extAud.play().then(function(){ soundId = id; syncSoundUi(); }).catch(function(){});',
+    '  } else if (v) {',
+    '    v.muted = false; v.play().then(function(){ soundId = id; syncSoundUi(); }).catch(function(){});',
+    '  }',
+    '}',
+    'function jumpSwipe(idx){',
+    '  stopSound();',
+    '  const t = Math.max(0, Number(idx) || 1);',
+    '  try { localStorage.setItem("st_ig_last_from_swipe", "0"); } catch(e){}',
+    '  try {',
+    '    const th = window.TavernHelper || (window.parent && window.parent.TavernHelper);',
+    '    if (th && typeof th.triggerSlash === "function") { th.triggerSlash("/swipe " + t); return; }',
+    '    if (typeof window.triggerSlash === "function") { window.triggerSlash("/swipe " + t); return; }',
+    '    if (window.parent && typeof window.parent.triggerSlash === "function") { window.parent.triggerSlash("/swipe " + t); return; }',
+    '    const st = (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || (window.parent && window.parent.SillyTavern && window.parent.SillyTavern.getContext && window.parent.SillyTavern.getContext());',
+    '    if (st && typeof st.executeSlashCommandsWithOptions === "function") { st.executeSlashCommandsWithOptions("/swipe " + t); return; }',
+    '  } catch(e){}',
+    '}',
+    'function renderCard(post, canJump, withBack){',
+    '  const p = DATA.profile;',
+    '  const imgs = post.images.length ? post.images : [p.avatar];',
+    '  const i = Math.min(idxMap[post.id] || 0, Math.max(0, imgs.length - 1));',
+    '  const cur = imgs[i];',
+    '  const ratio = post.aspect === "4:5" ? "4/5" : (post.aspect === "16:9" ? "16/9" : "1/1");',
+    '  const hasSnd = isVid(cur) || Boolean(post.audioUrl);',
+    '  return (withBack ? \'<div style="padding:10px 14px;border-bottom:1px solid;display:flex;justify-content:space-between;align-items:center" class="ig-b"><button class="ig-btn" data-act="back">← 返回</button><span style="font-size:13px;font-weight:600">\' + esc(p.username) + \'</span><span></span></div>\' : "") +',
+    '    \'<div style="border-bottom:1px solid;padding-bottom:12px" class="ig-b">\' +',
+    '    \'<div style="padding:10px 14px;display:flex;align-items:center;gap:10px"><img src="\' + esc(p.avatar) + \'" style="width:32px;height:32px;border-radius:99px;object-fit:cover"/><div><div style="font-size:13px;font-weight:600">\' + esc(p.username) + \'</div>\' + (post.location ? \'<div class="ig-m" style="font-size:11px">\' + esc(post.location) + \'</div>\' : "") + \'</div></div>\' +',
+    '    \'<div style="position:relative;aspect-ratio:\' + ratio + \';background:#111">\' +',
+    '    (isVid(cur) ? \'<video src="\' + esc(cur) + \'" data-vo="\' + post.id + \'" data-vplay="\' + post.id + \'" autoplay loop muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;cursor:pointer"></video>\' : \'<img src="\' + esc(cur) + \'" style="width:100%;height:100%;object-fit:cover;display:block"/>\') +',
+    '    (imgs.length > 1 ? \'<button data-prev="\' + post.id + \'" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:#0008;color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer">‹</button><button data-next="\' + post.id + \'" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:#0008;color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer">›</button><span style="position:absolute;top:10px;right:10px;background:#0009;color:#fff;font-size:11px;padding:2px 8px;border-radius:99px">\' + (i + 1) + \'/\' + imgs.length + \'</span>\' : "") +',
+    '    (post.audioTitle && hasSnd ? \'<div data-snd-trig="\' + post.id + \'" style="position:absolute;bottom:10px;left:10px;max-width:68%;background:#0009;color:#fff;font-size:11px;padding:3px 9px;border-radius:99px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer">♪ \' + esc(post.audioTitle) + \'</div>\' : "") +',
+    '    (hasSnd ? \'<button data-snd="\' + post.id + \'" style="position:absolute;bottom:10px;right:10px;width:28px;height:28px;border-radius:99px;background:#000a;color:#fff;border:none;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center">\' + (soundId === post.id ? "🔊" : "🔇") + \'</button>\' : "") +',
+    '    \'</div><div style="padding:10px 14px 4px;display:flex;justify-content:space-between;align-items:center">\' +',
+    '    \'<button data-like="\' + post.id + \'" style="background:none;border:none;color:\' + (post.liked ? "#ff3040" : "inherit") + \';font-size:19px;cursor:pointer;padding:0">\' + (post.liked ? "♥" : "♡") + \'</button>\' +',
+    '    (canJump ? \'<button class="ig-btn-pri" data-jump="\' + post.swipeIndex + \'">\' + esc(post.buttonText) + \' ›</button>\' : "") +',
+    '    \'</div><div style="padding:2px 14px;font-size:13px"><div style="font-weight:600;margin-bottom:4px">\' + post.likes + \' 次赞</div><div style="white-space:pre-line"><strong>\' + esc(p.username) + \'</strong> \' + esc(post.caption) + \'</div><div class="ig-m" style="font-size:11px;margin-top:6px">\' + esc(post.date) + \'</div></div></div>\';',
+    '}',
+    'function render(){',
+    '  const p = DATA.profile;',
+    '  const mainPosts = DATA.posts.filter(function(x){ return x.tab !== "tagged"; }).sort(function(a,b){ return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });',
+    '  const taggedPosts = DATA.posts.filter(function(x){ return x.tab === "tagged"; });',
+    '  if (sub === "dm") {',
+    '    box.innerHTML = \'<div style="padding:10px 14px;border-bottom:1px solid" class="ig-b"><button class="ig-btn" data-act="back">← 返回主页</button> <strong style="margin-left:8px;font-size:13px">\' + esc(p.displayName) + \'</strong></div><div style="padding:16px 14px;font-size:13px">\' +',
+    '      (DATA.dm.withdrawnNotice ? \'<div class="ig-m" style="text-align:center;font-size:11px;margin-bottom:10px">\' + esc(DATA.dm.withdrawnNotice) + \'</div>\' : "") +',
+    '      DATA.dm.messages.map(function(m){ return \'<div style="margin-bottom:12px">\' + (m.time ? \'<div class="ig-m" style="text-align:center;font-size:10.5px;margin-bottom:4px">\' + esc(m.time) + \'</div>\' : "") + (m.image ? \'<img src="\' + esc(m.image) + \'" style="max-width:180px;border-radius:14px;display:block;margin-bottom:6px"/>\' : "") + (m.text ? \'<div class="ig-btn" style="display:inline-block;font-weight:400;text-align:left;max-width:85%">\' + esc(m.text) + \'</div>\' : "") + \'</div>\'; }).join("") +',
+    '      (DATA.dm.unsentDraft ? \'<div class="ig-m" style="margin-top:14px;padding-top:10px;border-top:1px dashed #8884;font-size:12px;font-style:italic">未发送草稿：“\' + esc(DATA.dm.unsentDraft) + \'”</div>\' : "") + \'</div>\';',
+    '  } else if (sub === "detail") {',
+    '    const post = DATA.posts.find(function(x){ return x.id === curPostId; }) || mainPosts[0];',
+    '    box.innerHTML = post ? renderCard(post, false, true) : "";',
+    '  } else {',
+    '    const list = tab === "tagged" ? taggedPosts : mainPosts;',
+    '    box.innerHTML = \'<div style="padding:10px 16px;border-bottom:1px solid;display:flex;justify-content:space-between;align-items:center" class="ig-b"><strong style="font-size:15px">\' + esc(p.username) + \'</strong><button class="ig-btn" data-act="dm" style="padding:4px 10px;font-size:12px">私信</button></div>\' +',
+    '      \'<div style="padding:14px 16px 10px"><div style="display:flex;align-items:center;gap:20px"><div class="\' + (p.hasActiveStory ? "ig-ring" : "ig-ring-off") + \'" data-act="story" style="cursor:pointer"><img src="\' + esc(p.avatar) + \'" style="width:76px;height:76px;border-radius:999px;object-fit:cover;display:block;border:2px solid \' + (DATA.darkTheme ? "#000" : "#fff") + \'"/></div><div style="flex:1"><div style="font-weight:600;font-size:14px;margin-bottom:8px">\' + esc(p.displayName) + \'</div><div style="display:grid;grid-template-columns:repeat(3,1fr);font-size:12px"><div><strong style="font-size:15px;display:block">\' + mainPosts.length + \'</strong><span class="ig-m">帖子</span></div><div><strong style="font-size:15px;display:block">\' + esc(p.followers) + \'</strong><span class="ig-m">粉丝</span></div><div><strong style="font-size:15px;display:block">\' + esc(p.following) + \'</strong><span class="ig-m">关注</span></div></div></div></div>\' +',
+    '      \'<div style="margin-top:10px;font-size:13px;white-space:pre-line">\' + esc(p.bio) + \'</div>\' + (p.linkText ? \'<div style="margin-top:4px;font-size:12.5px;color:#00376b;font-weight:500">\' + esc(p.linkText) + \'</div>\' : "") +',
+    '      \'<div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="\' + (p.isFollowing ? "ig-btn" : "ig-btn-pri") + \'" data-act="follow">\' + (p.isFollowing ? "已关注" : "关注") + \'</button><button class="ig-btn" data-act="dm">发消息</button></div></div>\' +',
+    '      (DATA.highlights.length ? \'<div style="padding:6px 16px 10px;display:flex;gap:14px;overflow-x:auto">\' + DATA.highlights.map(function(h, hi){ return \'<div data-hl="\' + hi + \'" style="text-align:center;cursor:pointer;flex-shrink:0;width:58px"><div class="ig-ring-off">\' + (isVid(h.cover) ? \'<video src="\' + esc(h.cover) + \'" muted playsinline preload="metadata" style="width:52px;height:52px;border-radius:99px;object-fit:cover;display:block"></video>\' : \'<img src="\' + esc(h.cover) + \'" style="width:52px;height:52px;border-radius:99px;object-fit:cover;display:block"/>\') + \'</div><div style="font-size:11px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\' + esc(h.title) + \'</div></div>\'; }).join("") + \'</div>\' : "") +',
+    '      \'<div style="display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid;border-bottom:1px solid" class="ig-b">\' +',
+    '      \'<button data-tab="grid" style="padding:10px;background:none;border:none;border-bottom:1.5px solid \' + (tab === "grid" ? "currentColor" : "transparent") + \';color:inherit;cursor:pointer;display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></button>\' +',
+    '      \'<button data-tab="feed" style="padding:10px;background:none;border:none;border-bottom:1.5px solid \' + (tab === "feed" ? "currentColor" : "transparent") + \';color:inherit;cursor:pointer;display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/></svg></button>\' +',
+    '      \'<button data-tab="tagged" style="padding:10px;background:none;border:none;border-bottom:1.5px solid \' + (tab === "tagged" ? "currentColor" : "transparent") + \';color:inherit;cursor:pointer;display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 19c1.2-2.3 3-3.5 5-3.5s3.8 1.2 5 3.5"/></svg></button></div>\' +',
+    '      (tab === "feed" ? \'<div>\' + DATA.openingFeeds.map(function(op){ return renderCard(op, true, false); }).join("") + \'</div>\' : \'<div class="ig-grid">\' + list.map(function(po){ const c0 = po.images[0] || p.avatar; return \'<button class="ig-tile" data-post="\' + po.id + \'">\' + (isVid(c0) ? \'<video src="\' + esc(c0) + \'" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block"></video><span style="position:absolute;top:5px;right:6px;color:#fff;font-size:11px">▶</span>\' : \'<img src="\' + esc(c0) + \'"/>\') + \'</button>\'; }).join("") + \'</div>\');',
+    '  }',
+    '  if (story) {',
+    '    const it = story.items[0];',
+    '    const stSnd = isVid(it.img) || Boolean(it.audioUrl);',
+    '    box.innerHTML += \'<div style="position:absolute;inset:0;background:#000e;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600"><span>\' + esc(story.title) + \'</span><div style="display:flex;gap:10px;align-items:center">\' + (stSnd ? \'<button data-snd="__story__" style="background:#fff2;color:#fff;border:none;border-radius:99px;width:26px;height:26px;cursor:pointer">\' + (soundId === "__story__" ? "🔊" : "🔇") + \'</button>\' : "") + \'<span data-act="closeStory" style="cursor:pointer;font-size:16px">✕</span></div></div>\' + (isVid(it.img) ? \'<video src="\' + esc(it.img) + \'" data-vo="__story__" autoplay loop muted playsinline preload="metadata" style="width:100%;max-height:75%;object-fit:contain;border-radius:8px"></video>\' : \'<img data-act="closeStory" src="\' + esc(it.img) + \'" style="width:100%;max-height:75%;object-fit:contain;border-radius:8px;cursor:pointer"/>\') + \'<div style="font-size:12px">\' + esc(it.caption || "") + \'</div></div>\';',
+    '  }',
+    '}',
+    'function findItem(id){ return DATA.openingFeeds.find(function(x){ return x.id === id; }) || DATA.posts.find(function(x){ return x.id === id; }); }',
+    'box.addEventListener("click", function(e){',
+    '  const t = e.target.closest("[data-act],[data-post],[data-tab],[data-hl],[data-prev],[data-next],[data-like],[data-jump],[data-snd],[data-snd-trig],[data-vplay]");',
+    '  if (!t) return;',
+    '  if (t.dataset.snd || t.dataset.sndTrig) { toggleSound(t.dataset.snd || t.dataset.sndTrig); return; }',
+    '  if (t.dataset.vplay) { if (t.paused) { t.play().catch(function(){}); if (soundId === t.dataset.vplay && extAud) extAud.play().catch(function(){}); } else { t.pause(); if (soundId === t.dataset.vplay && extAud) extAud.pause(); } return; }',
+    '  if (t.dataset.act === "back") { stopSound(); sub = "main"; render(); }',
+    '  else if (t.dataset.act === "dm") { stopSound(); sub = "dm"; render(); }',
+    '  else if (t.dataset.act === "follow") { DATA.profile.isFollowing = !DATA.profile.isFollowing; render(); }',
+    '  else if (t.dataset.act === "story" && DATA.profile.avatarStories.length) { stopSound(); story = { title: DATA.profile.username, items: DATA.profile.avatarStories }; render(); }',
+    '  else if (t.dataset.act === "closeStory") { stopSound(); story = null; render(); }',
+    '  else if (t.dataset.prev || t.dataset.next) { const id = t.dataset.prev || t.dataset.next; const item = findItem(id); if (!item || !item.images.length) return; if (soundId === id && !item.audioUrl) stopSound(); const d = t.dataset.next ? 1 : -1; idxMap[id] = ((idxMap[id] || 0) + d + item.images.length) % item.images.length; render(); }',
+    '  else if (t.dataset.like) { const item = findItem(t.dataset.like); if (!item) return; item.liked = !item.liked; item.likes += item.liked ? 1 : -1; render(); }',
+    '  else if (t.dataset.jump) { jumpSwipe(t.dataset.jump); }',
+    '  else if (t.dataset.post) { stopSound(); curPostId = t.dataset.post; sub = "detail"; render(); }',
+    '  else if (t.dataset.tab) { stopSound(); tab = t.dataset.tab; sub = "main"; render(); }',
+    '  else if (t.dataset.hl !== undefined) { stopSound(); const h = DATA.highlights[Number(t.dataset.hl)]; if (h && h.items.length) { story = { title: h.title, items: h.items }; render(); } }',
+    '});',
+    'render();',
+    '})();'
+  ].join("\n");
+
+  const coreHtml = '<div id="' + uid + '" class="st-ig-wrap' + (schemaMeta.darkTheme ? ' st-ig-dark' : '') + '">' +
+    '<style>' +
+    'html,body{margin:0;padding:0;background:transparent;}' +
+    '#' + uid + '{max-width:465px;margin:6px auto;background:#ffffff;color:#000000;border:1px solid #dbdbdb;border-radius:16px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;position:relative;line-height:1.45;}' +
+    '#' + uid + '.st-ig-dark{background:#000000;color:#f5f5f5;border-color:#262626;}' +
+    '#' + uid + ' *{box-sizing:border-box;}' +
+    '#' + uid + ' .ig-b{border-color:#efefef;}' +
+    '#' + uid + '.st-ig-dark .ig-b{border-color:#262626;}' +
+    '#' + uid + ' .ig-m{color:#737373;}' +
+    '#' + uid + '.st-ig-dark .ig-m{color:#a8a8a8;}' +
+    '#' + uid + ' .ig-ring{background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);padding:2.5px;border-radius:999px;display:inline-block;}' +
+    '#' + uid + ' .ig-ring-off{background:#dbdbdb;padding:1.5px;border-radius:999px;display:inline-block;}' +
+    '#' + uid + '.st-ig-dark .ig-ring-off{background:#363636;}' +
+    '#' + uid + ' .ig-btn{background:#efefef;color:#000;border:none;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;}' +
+    '#' + uid + '.st-ig-dark .ig-btn{background:#262626;color:#f5f5f5;}' +
+    '#' + uid + ' .ig-btn-pri{background:#0095f6;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer;}' +
+    '#' + uid + ' .ig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5px;}' +
+    '#' + uid + ' .ig-tile{position:relative;width:100%;aspect-ratio:' + (schemaMeta.gridAspect === "4:5" ? "4/5" : "1/1") + ';overflow:hidden;background:#222;cursor:pointer;border:none;padding:0;}' +
+    '#' + uid + ' .ig-tile img,#' + uid + ' .ig-tile video{width:100%;height:100%;object-fit:cover;display:block;}' +
+    '</style>' +
+    '<div class="st-ig-vars" style="display:none">' + hiddenSlotsHtml + '</div>' +
+    '<div class="st-ig-inner"></div>' +
+    '<script>\n' + runtimeJs + '\n<\/script></div>';
+
+  const replaceString = wrapFence
+    ? "```html\n<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body>\n" + coreHtml + "\n</body></html>\n```"
+    : coreHtml;
+
+  return {
+    entries: entries,
+    findRegex: findRegex,
+    replaceString: replaceString,
+    firstMesText: firstMesText
+  };
+}
+
+function buildShortTagRegexBundle(replaceBase64, wrapFence) {
+  const tagInput = document.getElementById("regexShortTag");
+  const rawTag = (tagInput && tagInput.value.trim()) ? tagInput.value.trim() : "<ig_opening>";
+  const escapedTag = escapeRegexLiteral(rawTag);
+  const findRegex = "/(?:```[a-zA-Z]*\\s*)?" + escapedTag + "(?:\\s*```)?/g";
+  const staticHtml = buildCleanTavernHtml(replaceBase64).replace(/\$/g, "$$$$");
+  const replaceString = wrapFence
+    ? "```html\n<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\"margin:0;padding:0;background:transparent\">\n" + staticHtml + "\n</body></html>\n```"
+    : staticHtml;
+  return {
+    entries: [],
+    findRegex: findRegex,
+    replaceString: replaceString,
+    firstMesText: rawTag
+  };
+}
+
+function switchExportTab(tab) {
+  currentExportTab = tab;
+  ["regex_vars", "regex_tag", "raw_html"].forEach(function(t) {
+    const btn = document.getElementById("expTab_" + t);
+    if (!btn) return;
+    if (t === tab) {
+      btn.className = "px-3.5 py-2.5 border-b-2 border-indigo-600 text-indigo-700 font-semibold whitespace-nowrap";
+    } else {
+      btn.className = "px-3.5 py-2.5 border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap";
+    }
+  });
+
+  const regexPane = document.getElementById("regexExportPane");
+  const rawPane = document.getElementById("rawHtmlExportPane");
+  const shortTagWrap = document.getElementById("shortTagInputWrap");
+  const wrapFenceLbl = document.getElementById("wrapFenceLabel");
+  const btnJson = document.getElementById("btnDownloadRegexJson");
+  const btnVarMap = document.getElementById("btnToggleVarMap");
+  const varMapBox = document.getElementById("regexVarMapBox");
+
+  if (tab === "raw_html") {
+    regexPane.classList.add("hidden");
+    rawPane.classList.remove("hidden");
+    shortTagWrap.classList.add("hidden");
+    shortTagWrap.classList.remove("flex");
+    wrapFenceLbl.classList.add("hidden");
+    btnJson.classList.add("hidden");
+  } else {
+    regexPane.classList.remove("hidden");
+    rawPane.classList.add("hidden");
+    wrapFenceLbl.classList.remove("hidden");
+    btnJson.classList.remove("hidden");
+    if (tab === "regex_tag") {
+      shortTagWrap.classList.remove("hidden");
+      shortTagWrap.classList.add("flex");
+      btnVarMap.classList.add("hidden");
+      varMapBox.classList.add("hidden");
+    } else {
+      shortTagWrap.classList.add("hidden");
+      shortTagWrap.classList.remove("flex");
+      btnVarMap.classList.remove("hidden");
+    }
+  }
+  refreshExportCode();
+}
+
+function toggleRegexVarMap() {
+  const box = document.getElementById("regexVarMapBox");
+  if (!box) return;
+  box.classList.toggle("hidden");
+}
+
+function copyTextById(elId, toastMsg) {
+  const area = document.getElementById(elId);
+  if (!area) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(area.value).then(function() {
+        showToast(toastMsg);
+      }).catch(function() {
+        area.select();
+        document.execCommand("copy");
+        showToast(toastMsg);
+      });
+    } else {
+      area.select();
+      document.execCommand("copy");
+      showToast(toastMsg);
+    }
+  } catch (err) {
+    area.select();
+    document.execCommand("copy");
+    showToast(toastMsg);
+  }
+}
+
+function makeUuidV4() {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function downloadRegexScriptJson() {
+  const chkBase64 = document.getElementById("chkPlaceholderBase64");
+  const chkFence = document.getElementById("chkWrapHtmlFence");
+  const nameInput = document.getElementById("regexScriptName");
+  const replaceBase64 = chkBase64 ? chkBase64.checked : true;
+  const wrapFence = chkFence ? chkFence.checked : true;
+
+  const bundle = currentExportTab === "regex_tag"
+    ? buildShortTagRegexBundle(replaceBase64, wrapFence)
+    : buildVarCaptureRegexBundle(replaceBase64, wrapFence);
+
+  const scriptObj = {
+    id: makeUuidV4(),
+    scriptName: (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : ("IG主页开场白 - " + (state.profile.username || "角色")),
+    findRegex: bundle.findRegex,
+    replaceString: bundle.replaceString,
+    trimStrings: [],
+    placement: [2],
+    disabled: false,
+    markdownOnly: true,
+    promptOnly: false,
+    runOnEdit: true,
+    substituteRegex: 0,
+    minDepth: null,
+    maxDepth: null
+  };
+
+  const blob = new Blob([JSON.stringify(scriptObj, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "regex_" + (state.profile.username || "ig_opening") + ".json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("已下载酒馆正则导入包 (.json)");
+}
+
+function openRegexExportModal() {
+  const modal = document.getElementById("exportModal");
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+  switchExportTab("regex_vars");
+}
+
 function openExportModal() {
-const modal = document.getElementById("exportModal");
-modal.classList.remove("hidden");
-modal.classList.add("flex");
-refreshExportCode();
+  const modal = document.getElementById("exportModal");
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+  switchExportTab(currentExportTab || "regex_vars");
 }
 
 function closeExportModal() {
-const modal = document.getElementById("exportModal");
-modal.classList.add("hidden");
-modal.classList.remove("flex");
+  const modal = document.getElementById("exportModal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
 }
 
 function refreshExportCode() {
-const chk = document.getElementById("chkPlaceholderBase64");
-const area = document.getElementById("exportTextarea");
-if (!area) return;
-area.value = buildCleanTavernHtml(chk ? chk.checked : true);
+  const chkBase64 = document.getElementById("chkPlaceholderBase64");
+  const chkFence = document.getElementById("chkWrapHtmlFence");
+  const replaceBase64 = chkBase64 ? chkBase64.checked : true;
+  const wrapFence = chkFence ? chkFence.checked : true;
+
+  const rawHtml = buildCleanTavernHtml(replaceBase64);
+  const rawArea = document.getElementById("exportTextarea");
+  if (rawArea) rawArea.value = rawHtml;
+
+  const findArea = document.getElementById("findRegexTextarea");
+  const repArea = document.getElementById("replaceRegexTextarea");
+  const firstMesArea = document.getElementById("firstMesTriggerTextarea");
+  const descEl = document.getElementById("regexModeDesc");
+  const mapBox = document.getElementById("regexVarMapBox");
+
+  if (currentExportTab === "regex_tag") {
+    const b = buildShortTagRegexBundle(replaceBase64, wrapFence);
+    if (findArea) findArea.value = b.findRegex;
+    if (repArea) repArea.value = b.replaceString;
+    if (firstMesArea) firstMesArea.value = b.firstMesText;
+    if (descEl) descEl.textContent = "极简短标签模式：角色卡 #0 第一句话只需填一行触发标签，不占字数，所有图文均固化在正则替换格式与顶部 IMG_DICT 中。";
+  } else {
+    const b = buildVarCaptureRegexBundle(replaceBase64, wrapFence);
+    if (findArea) findArea.value = b.findRegex;
+    if (repArea) repArea.value = b.replaceString;
+    if (firstMesArea) firstMesArea.value = b.firstMesText;
+    if (descEl) descEl.textContent = "当前共映射 $1 ~ $" + b.entries.length + " 显式捕获变量：后续无需重开编辑器，直接在酒馆 #0 楼修改括号内的文字或图链即可实时渲染。";
+    if (mapBox) {
+      mapBox.innerHTML = b.entries.map(function(e) {
+        return '<div><span class="text-indigo-600 font-semibold">$' + e.index + '</span> → [' + escapeHtml(e.key) + '] <span class="text-gray-400">(' + escapeHtml(e.label) + ')</span></div>';
+      }).join("");
+    }
+  }
 }
 
 function copyExportCode() {
-const area = document.getElementById("exportTextarea");
-if (!area) return;
-try {
-if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(area.value).then(() => {
-showToast("已复制纯净酒馆开场白 HTML");
-}).catch(() => {
-area.select();
-document.execCommand("copy");
-showToast("已复制纯净酒馆开场白 HTML");
-});
-} else {
-area.select();
-document.execCommand("copy");
-showToast("已复制纯净酒馆开场白 HTML");
-}
-} catch (err) {
-area.select();
-document.execCommand("copy");
-showToast("已复制纯净酒馆开场白 HTML");
-}
+  if (currentExportTab === "raw_html") {
+    copyTextById("exportTextarea", "已复制纯净酒馆开场白 HTML");
+  } else {
+    copyTextById("replaceRegexTextarea", "已复制正则替换格式代码");
+  }
 }
 
 function downloadStandaloneHtml() {
